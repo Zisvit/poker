@@ -12,6 +12,7 @@ from casino.holdem import (Player, _split_pots, best_5, estimate_equity,
                            preflop_score, rank_5)
 from casino.craps import (FIELD_RETURN, ODDS_PAY, PLACE_PAY, sim_dont,
                           sim_field, sim_pass, sim_place)
+from casino.core import challenge_desc, generate_challenges, rus_plural
 
 
 class SlotsTest(unittest.TestCase):
@@ -310,6 +311,97 @@ class CrapsTest(unittest.TestCase):
         rng = random.Random(5)
         ev = sum(sim_field(rng) for _ in range(50000)) / 50000
         self.assertAlmostEqual(ev, 0.9444, delta=0.02)
+
+
+class ChallengesTest(unittest.TestCase):
+    """Ежедневные задания: генерация и описания."""
+
+    def test_generate_count_and_fields(self):
+        import random
+        random.seed(1)
+        ch = generate_challenges('2026-01-01')
+        self.assertEqual(ch['date'], '2026-01-01')
+        self.assertEqual(len(ch['items']), 3)
+        for item in ch['items']:
+            self.assertFalse(item['done'])
+            self.assertGreater(item['reward'], 0)
+            self.assertGreater(item['target'], 0)
+
+    def test_pool_valid(self):
+        import casino.core as core
+        self.assertEqual(len(core.CHALLENGE_POOL), 14)
+        for game, kind, target, reward in core.CHALLENGE_POOL:
+            self.assertGreater(target, 0)
+            self.assertGreater(reward, 0)
+            self.assertIn(kind, ('plays', 'wins', 'best', 'profit'))
+            if game is not None:
+                self.assertIn(game, core.CHALLENGE_GAME_NAMES)
+
+    def test_challenge_descriptions(self):
+        self.assertIn('Сыграйте 3', challenge_desc(('slots', 'plays', 3, 200)))
+        self.assertIn('партии', challenge_desc(('slots', 'plays', 3, 200)))
+        self.assertIn('партию', challenge_desc(('slots', 'plays', 1, 200)))
+        self.assertIn('Выиграйте 1', challenge_desc(('holdem', 'wins', 1, 500)))
+        self.assertIn('за одну партию', challenge_desc(('roulette', 'best', 200, 400)))
+        self.assertIn('за день', challenge_desc((None, 'profit', 250, 400)))
+
+    def test_rus_plural(self):
+        self.assertEqual(rus_plural(1, 'партия', 'партии', 'партий'), 'партия')
+        self.assertEqual(rus_plural(2, 'партия', 'партии', 'партий'), 'партии')
+        self.assertEqual(rus_plural(5, 'партия', 'партии', 'партий'), 'партий')
+        self.assertEqual(rus_plural(11, 'партия', 'партии', 'партий'), 'партий')
+        self.assertEqual(rus_plural(21, 'партия', 'партии', 'партий'), 'партия')
+
+    def test_auto_reward(self):
+        """Награда выдаётся автоматически при выполнении задания."""
+        import os
+        import tempfile
+        import time
+        import casino.core as core
+        original = core.SAVE_PATH
+        core.SAVE_PATH = os.path.join(tempfile.mkdtemp(), 'save.json')
+        try:
+            p = core.Profile()
+            today = time.strftime('%Y-%m-%d')
+            p.challenges = {
+                'date': today,
+                'items': [{'game': 'slots', 'kind': 'plays', 'target': 3,
+                           'reward': 200, 'done': False}],
+            }
+            p.balance = 1000
+            for _ in range(3):
+                p.balance -= 10
+                p.record('slots', 10, 0)
+            self.assertTrue(p.challenges['items'][0]['done'])
+            self.assertEqual(p.balance, 1000 - 30 + 200)
+        finally:
+            core.SAVE_PATH = original
+
+    def test_progress_tracking(self):
+        """Прогресс считается по дневной статистике."""
+        import os
+        import tempfile
+        import time
+        import casino.core as core
+        original = core.SAVE_PATH
+        core.SAVE_PATH = os.path.join(tempfile.mkdtemp(), 'save.json')
+        try:
+            p = core.Profile()
+            p.daily = {}
+            p.sessions = {}
+            p.balance = 1000
+            p.record('roulette', 50, 100)
+            day = time.strftime('%Y-%m-%d')
+            g = p.daily[day]['roulette']
+            self.assertEqual(g['plays'], 1)
+            self.assertEqual(g['wins'], 1)
+            self.assertEqual(g['best'], 50)
+            items = [{'game': 'roulette', 'kind': 'wins', 'target': 1,
+                      'reward': 300, 'done': False}]
+            p.challenges = {'date': day, 'items': items}
+            self.assertTrue(p._challenge_done(items[0], day))
+        finally:
+            core.SAVE_PATH = original
 
 
 class SimTest(unittest.TestCase):

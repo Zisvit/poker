@@ -161,9 +161,13 @@ def play_slots(profile):
             print(c(f"❌ При {lines_n} линиях ставка не помещается. Уменьшите линии.", 'RED'))
             press_enter()
             continue
-        bet_line = read_int(f"💸 Ставка на линию ($ {MIN_BET}-{max_bet}): ", MIN_BET, max_bet)
+        last = profile.last_bet.get('slots', 0)
+        default = max(MIN_BET, min(last, max_bet)) if last else MIN_BET
+        bet_line = read_int(f"💸 Ставка на линию ($ {MIN_BET}-{max_bet}, Enter = {default}): ",
+                            MIN_BET, max_bet, allow_empty=True, empty_value=default)
         if bet_line is None:
             return
+        profile.last_bet['slots'] = bet_line
         total_bet = lines_n * bet_line
         profile.balance -= total_bet
 
@@ -197,4 +201,8 @@ def play_slots(profile):
             print(c(f"😢 Проигрыш {money(total_bet)}. Баланс: {money(profile.balance)}", 'RED'))
         again = read_input(c("\nEnter — крутить ещё, M — в меню: ", 'GREEN'))
         if again is None or again.strip().lower() == 'm':
+            return
+        if profile.balance < MIN_BET:
+            print(c("💥 Деньги закончились! Пополните баланс в меню.", 'RED'))
+            press_enter()
             return

@@ -4,9 +4,10 @@
 import os
 import sys
 
-from casino.core import (ACHIEVEMENTS, SAVE_PATH, START_BALANCE, Profile,
-                         apply_settings, beep, box, c, clear_screen, confirm,
-                         frame, money, press_enter, read_input, read_int, title)
+from casino.core import (ACHIEVEMENTS, MIN_BET, SAVE_PATH, START_BALANCE,
+                         Profile, apply_settings, beep, box, c, challenge_desc,
+                         clear_screen, confirm, frame, money, press_enter,
+                         read_input, read_int, title)
 from casino.slots import play_slots
 from casino.roulette import play_roulette
 from casino.blackjack import play_blackjack
@@ -45,6 +46,52 @@ def sparkline(values, width=24):
         idx = int((v - lo) / (hi - lo) * (len(SPARK) - 1))
         cells.append(c(SPARK[idx], 'GREEN' if v >= values[0] else 'YELLOW'))
     return ''.join(cells)
+
+
+def challenge_progress(profile, item):
+    """Текущий прогресс задания: (current, target)."""
+    day = profile.challenges.get('date', '')
+    game, kind, target = item['game'], item['kind'], item['target']
+    if kind == 'profit':
+        return profile.sessions.get(day, {}).get('profit', 0), target
+    g = profile.daily.get(day, {}).get(game, {})
+    if kind == 'plays':
+        return g.get('plays', 0), target
+    if kind == 'wins':
+        return g.get('wins', 0), target
+    if kind == 'best':
+        return g.get('best', 0), target
+    return 0, target
+
+
+def show_challenges(profile):
+    while True:
+        clear_screen()
+        title('🎯  Е Ж Е Д Н Е В Н Ы Е   З А Д А Н И Я', 'GREEN')
+        day = profile.challenges.get('date', '')
+        if day:
+            print(c(f'  Сегодня: {day[8:10]}.{day[5:7]}.{day[2:4]} · '
+                    f'новые задания появляются каждый день', 'GRAY'))
+        print()
+        items = profile.challenges.get('items') or []
+        done = 0
+        for item in items:
+            if item.get('done'):
+                done += 1
+            desc = challenge_desc(item)
+            if item.get('done'):
+                print(c(f'   ✅ {desc}   🎁 +{money(item["reward"])}', 'GREEN'))
+            else:
+                cur, target = challenge_progress(profile, item)
+                print(c(f'   🕓 {desc} — {min(cur, target)}/{target}   '
+                        f'🎁 +{money(item["reward"])}', 'YELLOW'))
+        print()
+        if done == len(items) and items:
+            print(c('   🎉 Все задания на сегодня выполнены!', 'GREEN'))
+        print(c(f'   Итого выполнено: {done}/{len(items)}', 'BLUE'))
+        choice = read_input(c('\nEnter — в меню: ', 'GREEN'))
+        if choice is None or choice.strip() == '':
+            return
 
 
 def show_stats(profile):
@@ -173,9 +220,11 @@ def settings_menu(profile):
         title('⚙️  Н А С Т Р О Й К И', 'BLUE')
         speed = profile.settings.get('speed', 1)
         accent = profile.settings.get('accent', 'PURPLE')
+        sound = profile.settings.get('sound', True)
         print(c(f' 1) Скорость анимаций: {speed}', 'YELLOW'))
         print('    1 — норма · 2 — быстро · 3 — турбо')
         print(c(f' 2) Акцентный цвет: {ACCENT_NAMES.get(accent, accent)}', 'YELLOW'))
+        print(c(f' 3) Звук: {"🔊 вкл" if sound else "🔇 выкл"}', 'YELLOW'))
         print(' 0) Назад')
         print()
         print(c('ℹ️  Настройки сохраняются автоматически.', 'GRAY'))
@@ -211,8 +260,16 @@ def settings_menu(profile):
                 press_enter()
             else:
                 print(c('❌ Выберите номер цвета.', 'RED'))
+        elif low == '3':
+            profile.settings['sound'] = not sound
+            profile.save()
+            apply_settings(profile)
+            if profile.settings['sound']:
+                beep(2)
+            print(c(f'Звук: {"включён" if profile.settings["sound"] else "выключен"}', 'GREEN'))
+            press_enter()
         else:
-            print(c('❌ 1 — скорость, 2 — цвет, 0 — назад.', 'RED'))
+            print(c('❌ 1 — скорость, 2 — цвет, 3 — звук, 0 — назад.', 'RED'))
             press_enter()
 
 
@@ -265,9 +322,13 @@ def main_menu(profile):
         print(line)
     print(c('   🎰 СЛОТЫ   •   🎡 РУЛЕТКА   •   🎲 КРЭПС   •   🃏 БЛЭКДЖЕК   •   ♠ ХОЛДЕМ', 'GRAY'))
     print()
+    items = profile.challenges.get('items') or []
+    done = sum(1 for i in items if i.get('done'))
+    challenges_line = (f'{done}/{len(items)} выполнено' if items else '—')
     menu_lines = [
         c(f'💰 Баланс: {money(profile.balance)}', 'GREEN'),
         c(f'🏆 Рекорд: {money(profile.biggest)}', 'YELLOW'),
+        c(f'🎯 Задания: {challenges_line}', 'BLUE'),
         '',
         ' 1) 🎰 Слоты',
         ' 2) 🎡 Рулетка',
@@ -279,8 +340,12 @@ def main_menu(profile):
         ' 8) 💵 Быстрый депозит +1000',
         ' 9) ⚙️ Настройки',
         ' 10) 📖 Правила',
+        ' 11) 🎯 Ежедневные задания',
         ' Q) Выход',
     ]
+    if profile.balance < MIN_BET * 5:
+        print(c(f'💸 Баланс низкий ({money(profile.balance)}) — пополните в кассе '
+                f'(пункт 7) или быстрый депозит (8).', 'RED'))
     for line in menu_lines:
         print(line)
     return read_input(c('\n👉 Выбор: ', 'GREEN'))
@@ -315,6 +380,8 @@ def run(profile):
             settings_menu(profile)
         elif choice == '10':
             show_rules()
+        elif choice == '11':
+            show_challenges(profile)
         elif choice in ('q', 'в'):
             return
         else:

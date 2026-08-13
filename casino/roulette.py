@@ -446,11 +446,15 @@ def play_roulette(profile):
             bet = place_bet()
             if bet is None:
                 continue
-            amount = read_int(f"💸 Ставка ($ {MIN_BET}-{profile.balance}): ",
-                              MIN_BET, profile.balance)
+            last = profile.last_bet.get('roulette', 0)
+            default = max(MIN_BET, min(last, profile.balance)) if last else MIN_BET
+            amount = read_int(f"💸 Ставка ($ {MIN_BET}-{profile.balance}, Enter = {default}): ",
+                              MIN_BET, profile.balance, allow_empty=True,
+                              empty_value=default)
             if amount is None:
                 continue
             bet['amount'] = amount
+            profile.last_bet['roulette'] = amount
             bets.append(bet)
             if amount >= 1000:
                 profile.unlock('high_roller')

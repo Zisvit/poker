@@ -2,6 +2,7 @@
 
 import json
 import os
+import random
 import re
 import select
 import sys
@@ -15,6 +16,7 @@ MIN_BET = 10
 
 SPEED = 1          # уровень скорости анимаций (1 — норма, 2 — быстро, 3 — турбо)
 ACCENT = 'PURPLE'  # акцентный цвет интерфейса
+SOUND = True       # терминальный сигнал вкл/выкл
 
 ACHIEVEMENTS = {
     'first_win': ('🏅 Первая победа', 'Выигрыш в любой игре'),
@@ -25,6 +27,28 @@ ACHIEVEMENTS = {
     'wheel_strike': ('🎡 Точное число', 'Выигрыш ставкой на число в рулетке'),
     'holdem_royal': ('👑 Роял-флеш', 'Роял-флеш за столом холдема'),
     'tourney_win': ('🏆 Чемпион', 'Победа в турнире по холдему'),
+}
+
+CHALLENGE_POOL = [
+    ('slots', 'plays', 3, 200),
+    ('slots', 'wins', 1, 300),
+    ('roulette', 'plays', 3, 200),
+    ('roulette', 'wins', 1, 300),
+    ('roulette', 'best', 200, 400),
+    ('craps', 'plays', 3, 200),
+    ('craps', 'wins', 1, 300),
+    ('blackjack', 'plays', 3, 200),
+    ('blackjack', 'wins', 1, 350),
+    ('holdem', 'plays', 1, 300),
+    ('holdem', 'wins', 1, 500),
+    ('holdem', 'best', 400, 500),
+    ('tournament', 'plays', 1, 400),
+    (None, 'profit', 250, 400),
+]
+
+CHALLENGE_GAME_NAMES = {
+    'slots': 'в СЛОТАХ', 'roulette': 'в РУЛЕТКЕ', 'craps': 'в КРЭПСЕ',
+    'blackjack': 'в БЛЭКДЖЕКЕ', 'holdem': 'в ХОЛДЕМЕ', 'tournament': 'в ТУРНИРЕ',
 }
 
 ANSI_RE = re.compile(r'\x1b\[[0-9;]*m')
@@ -67,12 +91,22 @@ def flush():
 
 def beep(times=1):
     """Терминальный сигнал (если терминал поддерживает)."""
+    if not SOUND:
+        return
     try:
         for _ in range(times):
             sys.stdout.write('\a')
         flush()
     except OSError:
         pass
+
+
+def apply_settings(profile):
+    """Применяет настройки профиля к глобальным константам интерфейса."""
+    global SPEED, ACCENT, SOUND
+    SPEED = int(profile.settings.get('speed', 1))
+    ACCENT = profile.settings.get('accent', 'PURPLE')
+    SOUND = bool(profile.settings.get('sound', True))
 
 
 def a_sleep(seconds):
@@ -194,8 +228,12 @@ class Profile:
         self.history = []
         self.sessions = {}
         self.board = []
+        self.daily = {}
+        self.last_bet = {}
+        self.challenges = {}
         self.settings = {'speed': 1, 'accent': 'PURPLE'}
         self._load()
+        self._ensure_challenges()
 
     @staticmethod
     def _read(path):
@@ -216,6 +254,9 @@ class Profile:
         self.history = list(data.get('history') or [])[-100:]
         self.sessions = data.get('sessions') or {}
         self.board = list(data.get('board') or [])[:10]
+        self.daily = data.get('daily') or {}
+        self.last_bet = data.get('last_bet') or {}
+        self.challenges = data.get('challenges') or {}
         self.settings = data.get('settings') or self.settings
         if 'spins' in self.stats:
             old = self.stats
@@ -245,6 +286,11 @@ class Profile:
         session['plays'] += 1
         session['wins'] += profit > 0
         session['profit'] += profit
+        daily_game = self.daily.setdefault(day, {}).setdefault(
+            game, {'plays': 0, 'wins': 0, 'best': 0})
+        daily_game['plays'] += 1
+        daily_game['wins'] += profit > 0
+        daily_game['best'] = max(daily_game['best'], profit)
         if profit > 0:
             self.board.append({'game': game, 'profit': profit, 'date': day})
             self.board = sorted(self.board, key=lambda x: -x['profit'])[:10]
@@ -252,7 +298,44 @@ class Profile:
             self.unlock('first_win')
         if self.balance >= 5000:
             self.unlock('rich')
+        self._check_challenges(day)
         self.save()
+
+    def _check_challenges(self, day):
+        """Проверяет дневные задания и выдаёт награды за выполненные."""
+        items = self.challenges.get('items') or []
+        if self.challenges.get('date') != day:
+            return
+        for item in items:
+            if item.get('done'):
+                continue
+            if not self._challenge_done(item, day):
+                continue
+            item['done'] = True
+            self.balance += item['reward']
+            beep(2)
+            print(c(f'🎯 Задание выполнено: {challenge_desc(item)} '
+                    f'— награда +{money(item["reward"])}!', 'GREEN'))
+
+    def _challenge_done(self, item, day=None):
+        day = day or time.strftime('%Y-%m-%d')
+        game, kind, target = item['game'], item['kind'], item['target']
+        if kind == 'profit':
+            return self.sessions.get(day, {}).get('profit', 0) >= target
+        g = self.daily.get(day, {}).get(game, {})
+        if kind == 'plays':
+            return g.get('plays', 0) >= target
+        if kind == 'wins':
+            return g.get('wins', 0) >= target
+        if kind == 'best':
+            return g.get('best', 0) >= target
+        return False
+
+    def _ensure_challenges(self):
+        day = time.strftime('%Y-%m-%d')
+        if self.challenges.get('date') != day:
+            self.challenges = generate_challenges(day)
+            self.save()
 
     def unlock(self, ach_id):
         if ach_id in ACHIEVEMENTS and ach_id not in self.achievements:
@@ -264,7 +347,8 @@ class Profile:
         payload = {'balance': self.balance, 'stats': self.stats, 'biggest': self.biggest,
                    'achievements': self.achievements, 'history': self.history,
                    'sessions': self.sessions, 'board': self.board,
-                   'settings': self.settings}
+                   'daily': self.daily, 'last_bet': self.last_bet,
+                   'challenges': self.challenges, 'settings': self.settings}
         try:
             directory = os.path.dirname(SAVE_PATH) or '.'
             fd, tmp = tempfile.mkstemp(dir=directory, prefix='.casino_', suffix='.tmp')
@@ -281,8 +365,50 @@ class Profile:
                 f"({winrate:.0f}%) | профит {money(s['profit'])}")
 
 
+# ─────────── Ежедневные задания ───────────
+
+def rus_plural(n, one, few, many):
+    n = abs(n) % 100
+    if 10 < n < 20:
+        return many
+    n %= 10
+    if n == 1:
+        return one
+    if 1 < n < 5:
+        return few
+    return many
+
+
+def challenge_desc(item):
+    game = item['game'] if isinstance(item, dict) else item[0]
+    kind = item['kind'] if isinstance(item, dict) else item[1]
+    target = item['target'] if isinstance(item, dict) else item[2]
+    place = CHALLENGE_GAME_NAMES.get(game, '')
+    if kind == 'plays':
+        return (f'Сыграйте {target} {rus_plural(target, "партию", "партии", "партий")} '
+                f'{place}')
+    if kind == 'wins':
+        return (f'Выиграйте {target} {rus_plural(target, "партию", "партии", "партий")} '
+                f'{place}')
+    if kind == 'best':
+        return f'Выиграйте {money(target)} за одну партию {place}'
+    if kind == 'profit':
+        return f'Достигните прибыли {money(target)} за день'
+    return 'Задание'
+
+
+def generate_challenges(day=None, count=3):
+    """Случайный набор дневных заданий: [(game, kind, target, reward)]."""
+    day = day or time.strftime('%Y-%m-%d')
+    items = random.sample(CHALLENGE_POOL, count)
+    return {'date': day,
+            'items': [{'game': g, 'kind': k, 'target': t, 'reward': r,
+                       'done': False} for g, k, t, r in items]}
+
+
 def apply_settings(profile):
     """Применяет настройки профиля к глобальным константам интерфейса."""
-    global SPEED, ACCENT
+    global SPEED, ACCENT, SOUND
     SPEED = int(profile.settings.get('speed', 1))
     ACCENT = profile.settings.get('accent', 'PURPLE')
+    SOUND = bool(profile.settings.get('sound', True))

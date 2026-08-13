@@ -16,7 +16,7 @@ LABELS_6 = ['BTN', 'SB', 'BB', 'UTG', 'MP', 'CO']
 SB, BB = 10, 20
 BOT_NAMES = ['Алиса', 'Борис', 'Виктор', 'Глеб', 'Дина']
 BOT_STYLES = {'Алиса': 'aggressive', 'Борис': 'tight', 'Виктор': 'loose',
-              'Глеб': 'aggressive', 'Дина': 'tight'}
+              'Глеб': 'aggressive', 'Дина': 'passive'}
 STYLE_ICONS = {'aggressive': '🔥', 'tight': '🧊', 'loose': '🐟', 'passive': '🌀'}
 STYLE_HINTS = {'aggressive': 'агрессивный', 'tight': 'тайтовый',
                'loose': 'лузовый', 'passive': 'пассивный'}
@@ -250,10 +250,15 @@ def human_action(state, to_call):
         prompt_bits.append(f'R — рейз (до {money(min_target)})')
     prompt_bits.append('A — всё')
     prompt_bits.append('E — шансы')
+    prompt_bits.append('П — правила')
     hint_color = 'GREEN' if hint >= 0.5 else ('YELLOW' if hint >= 0.35 else 'RED')
     message = (f"Банк {money(pot)} • для уравнивания {money(to_call)}"
                f" • {c(f'шансы {hint:.0%}', hint_color)}")
     _draw(table_rows(state, message=message), top_lines=state['top_lines'])
+    rules_text = ('Ранги: RF > Каре > Фулл > Флеш > Стрит > Тройка > Две пары > '
+                  'Пара > Старшая. Блайнды {sb}/{bb}. R — рейз (мин. до cur+блайнда), '
+                  'A — ол-ин, E — расчёт шансов, F — фолд. Лимит 4 рейза за круг. '
+                  'Автофолд после 25 с молчания.')
     while True:
         raw = read_input_timeout(c('  ' + ' · '.join(prompt_bits) + '  › ', 'YELLOW'),
                                  AUTO_FOLD_SECONDS)
@@ -278,6 +283,10 @@ def human_action(state, to_call):
                                        opponents, iterations=800)
             print(c(f'🎯 Ваши шансы против {opponents} соперников: '
                     f'{detailed:.0%} (точный расчёт Монте-Карло)', 'BLUE'))
+            continue
+        if kind == 'п':
+            print(c('📖 ' + rules_text.format(sb=state.get('blind_sb', 10),
+                                             bb=state.get('min_raise', 20)), 'GRAY'))
             continue
         if kind == 'r':
             if state['raises'] >= 4:
@@ -564,6 +573,8 @@ def play_holdem(profile, tournament=None):
             state['raises'] = 0
             state['last_raise'] = blind_bb
             state['min_raise'] = blind_bb
+            state['blind_sb'] = blind_sb
+            state['blind_bb'] = blind_bb
             state['board'] = []
             state['human_staked'] = 0
             state['btn'] = btn

@@ -137,11 +137,14 @@ def play_blackjack(profile):
             print(c('💥 Деньги закончились! Пополните баланс в меню.', 'RED'))
             press_enter()
             return
-        bet = read_int(f"💸 Ставка ($ {MIN_BET}-{profile.balance}, Enter = {min(100, profile.balance)}): ",
+        last = profile.last_bet.get('blackjack', 0)
+        default = max(MIN_BET, min(last, profile.balance)) if last else min(100, profile.balance)
+        bet = read_int(f"💸 Ставка ($ {MIN_BET}-{profile.balance}, Enter = {default}): ",
                        MIN_BET, profile.balance, allow_empty=True,
-                       empty_value=min(100, profile.balance))
+                       empty_value=default)
         if bet is None:
             return
+        profile.last_bet['blackjack'] = bet
         shoe = new_shoe()
         profile.balance -= bet
 

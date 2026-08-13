@@ -223,13 +223,21 @@ def play_craps(profile):
         print(c(profile.stats_line('craps', '📊 Крэпс'), 'GRAY'))
         print(c(' Кости: два шестигранных кубика, суммы 2-12. Играйте линию '
                 'или ставьте на числа.', 'GRAY'))
+        last = profile.last_bet.get('craps', 0)
+        if last and MIN_BET <= last <= profile.balance:
+            hint = f'Enter = {money(last)}'
+        else:
+            hint = 'м/к — меню'
         raw = read_input(c(f'\n👉 Ставка {money(MIN_BET)}–{money(profile.balance)} '
-                           '(м/к — меню): ', 'GREEN'))
+                           f'({hint}): ', 'GREEN'))
         if raw is None:
             return
         low = raw.strip().lower()
         if low in ('', 'м', 'в'):
-            return
+            if low == '' and last and MIN_BET <= last <= profile.balance:
+                bet = last
+            else:
+                return
         if not low.isdigit():
             print(c('❌ Введите целое число.', 'RED'))
             press_enter()
@@ -253,14 +261,17 @@ def play_craps(profile):
                     continue
                 print(c(f'ℹ️  Ставка округлена до {money(fixed)} (кратно {unit}).', 'GRAY'))
                 bet = fixed
+            profile.last_bet['craps'] = bet
             profile.balance -= bet
             profile.save()
             returned = _play_place(profile, bet, num)
         elif kind == 6:
+            profile.last_bet['craps'] = bet
             profile.balance -= bet
             profile.save()
             returned = _play_field(profile, bet)
         else:
+            profile.last_bet['craps'] = bet
             profile.balance -= bet
             profile.save()
             returned, odds = _play_line(profile, bet, reverse=kind == 2)
