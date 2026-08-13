@@ -1,0 +1,308 @@
+#!/usr/bin/env python3
+"""🎰 CASINO ROYALE — главное меню: слоты, рулетка, блэкджек, техасский холдем."""
+
+import os
+import sys
+
+from casino.core import (ACHIEVEMENTS, SAVE_PATH, START_BALANCE, Profile,
+                         apply_settings, beep, box, c, clear_screen, confirm,
+                         frame, money, press_enter, read_input, read_int, title)
+from casino.slots import play_slots
+from casino.roulette import play_roulette
+from casino.blackjack import play_blackjack
+from casino.holdem import play_holdem
+
+BANNER = [
+    ' ██████╗ █████╗ ███████╗██╗███╗   ██╗ ██████╗ ',
+    '██╔════╝██╔══██╗██╔════╝██║████╗  ██║██╔═══██╗',
+    '██║     ███████║███████╗██║██╔██╗ ██║██║   ██║',
+    '██║     ██╔══██║╚════██║██║██║╚██╗██║██║   ██║',
+    '╚██████╗██║  ██║███████║██║██║ ╚████║╚██████╔╝',
+    ' ╚═════╝╚═╝  ╚═╝╚══════╝╚═╝╚═╝  ╚═══╝ ╚═════╝ ',
+]
+
+GAME_NAMES = {
+    'slots': 'Слоты',
+    'roulette': 'Рулетка',
+    'blackjack': 'Блэкджек',
+    'holdem': 'Холдем',
+    'tournament': 'Турниры',
+}
+
+SPARK = '▁▂▃▄▅▆▇█'
+
+
+def sparkline(values, width=24):
+    """ASCII-график баланса по последним партиям."""
+    values = values[-width:]
+    if not values or len(set(values)) < 2:
+        return c('─' * width, 'GRAY')
+    lo, hi = min(values), max(values)
+    cells = []
+    for v in values:
+        idx = int((v - lo) / (hi - lo) * (len(SPARK) - 1))
+        cells.append(c(SPARK[idx], 'GREEN' if v >= values[0] else 'YELLOW'))
+    return ''.join(cells)
+
+
+def show_stats(profile):
+    clear_screen()
+    title('📊  С Т А Т И С Т И К А', 'BLUE')
+    header = f"{'Игра':<14}{'Игр':>6}{'Побед':>7}{'% побед':>9}{'Профит':>10}{'Лучший':>10}"
+    print(c(header, 'YELLOW'))
+    print(c('─' * len(header), 'GRAY'))
+    total_plays = total_wins = total_profit = 0
+    for key, name in GAME_NAMES.items():
+        s = profile.stat(key)
+        total_plays += s['plays']
+        total_wins += s['wins']
+        total_profit += s['profit']
+        winrate = s['wins'] / s['plays'] * 100 if s['plays'] else 0
+        color = 'GREEN' if s['profit'] >= 0 else 'RED'
+        best_profit = c(money(s.get('best', 0)), 'GREEN')
+        print(f"{name:<14}{s['plays']:>6}{s['wins']:>7}{winrate:>8.0f}%{c(money(s['profit']), color):>10}{'':>2}{best_profit:>10}")
+    print(c('─' * len(header), 'GRAY'))
+    total_color = 'GREEN' if total_profit >= 0 else 'RED'
+    print(f"{'ИТОГО':<14}{total_plays:>6}{total_wins:>7}{'':>9}{c(money(total_profit), total_color):>10}")
+    print()
+    print(c(f"🏆 Рекордный выигрыш за партию: {money(profile.biggest)}", 'GREEN'))
+    if profile.history:
+        print()
+        print(c('📈 График баланса (последние партии):', 'BLUE'))
+        print('   ' + sparkline(profile.history))
+    unlocked = [ACHIEVEMENTS[a] for a in profile.achievements if a in ACHIEVEMENTS]
+    if unlocked:
+        print()
+        print(c('🏅 Достижения:', 'YELLOW'))
+        for name, desc in unlocked:
+            print(c(f'   ✓ {name} — {desc}', 'GRAY'))
+    else:
+        print()
+        print(c('🏅 Достижений пока нет — выигрывайте в играх!', 'GRAY'))
+    press_enter()
+
+
+def cashier(profile):
+    while True:
+        clear_screen()
+        title('💼  К А С С А', 'YELLOW')
+        balance_lines = [
+            c(f'💰 Баланс: {money(profile.balance)}', 'GREEN'),
+            c(f'🏆 Рекорд за партию: {money(profile.biggest)}', 'YELLOW'),
+        ]
+        total_profit = sum(s['profit'] for s in profile.stats.values())
+        balance_lines.append(c(f'📈 Суммарный профит: {money(total_profit)}',
+                               'GREEN' if total_profit >= 0 else 'RED'))
+        for line in frame(balance_lines, title='│ 💼 ФИНАНСЫ │', color='WHITE', width=40):
+            print(line)
+        print()
+        print(' 1) 💵 Депозит')
+        print(' 2) 🔄 Сброс профиля')
+        print(' 0) Назад')
+        raw = read_input(c('\n👉 Выбор: ', 'GREEN'))
+        if raw is None:
+            return
+        choice = raw.strip().lower()
+        if choice in ('0', 'm', 'в'):
+            return
+        if choice == '1':
+            clear_screen()
+            title('💵  Д Е П О З И Т', 'GREEN')
+            print(c(f'💰 Текущий баланс: {money(profile.balance)}', 'GREEN'))
+            print(' 1) +500')
+            print(' 2) +1000')
+            print(' 3) +5000')
+            print(' 4) Своя сумма')
+            print(' 0) Назад')
+            dep = read_int('👉 Депозит: ', 0, 4)
+            if dep is None or dep == 0:
+                continue
+            if dep == 4:
+                amount = read_int('Введите сумму (кратно 100): ', 100, 1_000_000)
+                if amount is None:
+                    continue
+                amount = round(amount / 100) * 100
+            else:
+                amount = {1: 500, 2: 1000, 3: 5000}[dep]
+            profile.balance += amount
+            profile.save()
+            print(c(f'💵 На счёт зачислено {money(amount)}!', 'GREEN'))
+            press_enter()
+        elif choice == '2':
+            if confirm('Удалить сохранение и начать с $1000?'):
+                try:
+                    os.remove(SAVE_PATH)
+                except OSError:
+                    pass
+                profile.balance = START_BALANCE
+                profile.stats = {}
+                profile.biggest = 0
+                profile.save()
+                print(c('🔄 Профиль сброшен.', 'YELLOW'))
+                press_enter()
+
+
+ACCENTS = {'1': 'PURPLE', '2': 'BLUE', '3': 'GREEN', '4': 'CYAN', '5': 'RED'}
+ACCENT_NAMES = {'PURPLE': 'Пурпурный', 'BLUE': 'Голубой', 'GREEN': 'Зелёный',
+                'CYAN': 'Бирюзовый', 'RED': 'Красный'}
+
+
+def settings_menu(profile):
+    while True:
+        clear_screen()
+        title('⚙️  Н А С Т Р О Й К И', 'BLUE')
+        speed = profile.settings.get('speed', 1)
+        accent = profile.settings.get('accent', 'PURPLE')
+        print(c(f' 1) Скорость анимаций: {speed}', 'YELLOW'))
+        print('    1 — норма · 2 — быстро · 3 — турбо')
+        print(c(f' 2) Акцентный цвет: {ACCENT_NAMES.get(accent, accent)}', 'YELLOW'))
+        print(' 0) Назад')
+        print()
+        print(c('ℹ️  Настройки сохраняются автоматически.', 'GRAY'))
+        name = read_input(c('\n👉 Выбор: ', 'GREEN'))
+        if name is None:
+            return
+        low = name.strip().lower()
+        if low in ('0', 'м', 'в'):
+            return
+        elif low == '1':
+            speed = read_int('🎞 Скорость (1 = норма, 2 = быстро, 3 = турбо): ', 1, 3)
+            if speed is None:
+                continue
+            profile.settings['speed'] = speed
+            profile.save()
+            apply_settings(profile)
+            beep()
+        elif low == '2':
+            print()
+            for key, color in ACCENTS.items():
+                name_c = ACCENT_NAMES[color]
+                print(c(f' {key}) {name_c}', color if color != 'CYAN' else 'BLUE'))
+            pick = read_input('🎨 Акцентный цвет: ')
+            if pick is None:
+                continue
+            pick = pick.strip().lower()
+            if pick in ACCENTS:
+                profile.settings['accent'] = ACCENTS[pick]
+                profile.save()
+                apply_settings(profile)
+                beep()
+                print(c(f'Акцент: {ACCENT_NAMES[ACCENTS[pick]]}', 'GREEN'))
+                press_enter()
+            else:
+                print(c('❌ Выберите номер цвета.', 'RED'))
+        else:
+            print(c('❌ 1 — скорость, 2 — цвет, 0 — назад.', 'RED'))
+            press_enter()
+
+
+def show_rules():
+    while True:
+        clear_screen()
+        title('📖  П Р А В И Л А', 'YELLOW')
+        lines = [
+            ('🎰 Слоты', 'Барабаны 3×3, линии 1/3/5. Три одинаковых символа подряд — '
+             'выигрыш ×5–20 от ставки линии, пара — ×2. 💎💎💎 — джекпот ×20.'),
+            ('🎡 Рулетка', 'Европейская: одно «0». Ставки на число (35:1), сплит (17:1), '
+             'улица (11:1), угол (8:1), цвет/чёт/половина (1:1), дюжина и колонка (2:1). '
+             'Французские секторы: Voisins (17 номеров), Tiers (12), Orphelins (8). '
+             'На «0» половина ставок «цвет/чёт/1-18» возвращается (La Partage).'),
+            ('🃏 Блэкджек', 'Цель: набрать ближе к 21, чем дилер, не перебирая. '
+             'Король/дама/валет = 10, туз = 1 или 11. Сплит пар, удвоение после первых '
+             'двух карт, блэкджек (туз+10) платит 3:2. Страховка доступна при тузе '
+             'дилера. Дилер берёт до 17.'),
+            ('♠ Техасский холдем', 'Две личные карты + 5 общих. Блайнды: малый/большой '
+             'перед каждой раздачей. Круг ставок из 4 этапов: префлоп, флоп, тёрн, '
+             'ривер. Лишние 4 рейза за круг. Кнопки: F — фолд, C — чек/колл, '
+             'R — рейз, A — ол-ин. На 25 секунд молчания — автофолд.'),
+            ('🏆 Турнир', '6 игроков, одинаковые стеки по 1000, взнос 500. '
+             'Блайнды удваиваются каждые 6 рук. Кто теряет стек — выбывает. '
+             'Призы: 1-е место 1500, 2-е 1000, 3-е 500.'),
+            ('💼 Касса', 'Депозит пополняет баланс, сброс удаляет весь профиль '
+             '(баланс, статистику, достижения).'),
+        ]
+        for name, text in lines:
+            print(c(f'• {name}', 'BLUE'))
+            for chunk in [text[i:i + 88] for i in range(0, len(text), 88)]:
+                print(c(f'    {chunk}', 'GRAY'))
+            print()
+        choice = read_input(c('Enter — в меню: ', 'GREEN'))
+        if choice is None or choice.strip() == '':
+            return
+
+
+def main_menu(profile):
+    clear_screen()
+    for line in box(BANNER, 'PURPLE'):
+        print(line)
+    print(c('   🎰 СЛОТЫ   •   🎡 РУЛЕТКА   •   🃏 БЛЭКДЖЕК   •   ♠ ХОЛДЕМ', 'GRAY'))
+    print()
+    menu_lines = [
+        c(f'💰 Баланс: {money(profile.balance)}', 'GREEN'),
+        c(f'🏆 Рекорд: {money(profile.biggest)}', 'YELLOW'),
+        '',
+        ' 1) 🎰 Слоты',
+        ' 2) 🎡 Рулетка',
+        ' 3) 🃏 Блэкджек',
+        ' 4) ♠ Техасский холдем',
+        ' 5) 📊 Статистика',
+        ' 6) 💼 Касса и профиль',
+        ' 7) 💵 Быстрый депозит +1000',
+        ' 8) ⚙️ Настройки',
+        ' 9) 📖 Правила',
+        ' Q) Выход',
+    ]
+    for line in menu_lines:
+        print(line)
+    return read_input(c('\n👉 Выбор: ', 'GREEN'))
+
+
+def run(profile):
+    while True:
+        choice = main_menu(profile)
+        if choice is None:
+            return
+        choice = choice.strip().lower()
+        if choice == '1':
+            play_slots(profile)
+        elif choice == '2':
+            play_roulette(profile)
+        elif choice == '3':
+            play_blackjack(profile)
+        elif choice == '4':
+            play_holdem(profile)
+        elif choice == '5':
+            show_stats(profile)
+        elif choice in ('6', 'к'):
+            cashier(profile)
+        elif choice == '7':
+            profile.balance += 1000
+            profile.save()
+            print(c('💵 Депозит зачислен: +$1000', 'GREEN'))
+            press_enter()
+        elif choice == '8':
+            settings_menu(profile)
+        elif choice == '9':
+            show_rules()
+        elif choice in ('q', 'в'):
+            return
+        else:
+            print(c('❌ Непонятный выбор', 'RED'))
+            press_enter()
+
+
+def main():
+    profile = Profile()
+    apply_settings(profile)
+    try:
+        run(profile)
+    except (KeyboardInterrupt, EOFError):
+        profile.save()
+    print()
+    print(c('👋 Спасибо за игру! Баланс сохранён.', 'PURPLE'))
+    print(c(f"📊 Итоговый баланс: {money(profile.balance)}", 'BLUE'))
+    sys.exit(0)
+
+
+if __name__ == '__main__':
+    main()

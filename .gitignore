@@ -1,0 +1,7 @@
+# Python
+__pycache__/
+*.pyc
+
+# Сейвы
+.casino_save.json
+.slot_machine_save.json
