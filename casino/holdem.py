@@ -15,6 +15,11 @@ LABELS_4 = ['BTN', 'SB', 'BB', 'UTG']
 LABELS_6 = ['BTN', 'SB', 'BB', 'UTG', 'MP', 'CO']
 SB, BB = 10, 20
 BOT_NAMES = ['Алиса', 'Борис', 'Виктор', 'Глеб', 'Дина']
+BOT_STYLES = {'Алиса': 'aggressive', 'Борис': 'tight', 'Виктор': 'loose',
+              'Глеб': 'aggressive', 'Дина': 'tight'}
+STYLE_ICONS = {'aggressive': '🔥', 'tight': '🧊', 'loose': '🐟', 'passive': '🌀'}
+STYLE_HINTS = {'aggressive': 'агрессивный', 'tight': 'тайтовый',
+               'loose': 'лузовый', 'passive': 'пассивный'}
 AUTO_FOLD_SECONDS = 25
 TOURNEY_FEE = 500
 TOURNEY_PRIZES = {1: 1500, 2: 1000, 3: 500}
@@ -117,7 +122,9 @@ def estimate_equity(cards, board, opponents, iterations=MC_ITERATIONS):
 
 
 def bot_action(seat, state, board):
+    """Действие бота. Стиль задаётся `Player.style` (агрессивный/тайтовый/...)."""
     p = state['players'][seat]
+    style = STYLES[p.style]
     to_call = state['cur'] - p.street_bet
     pot_now = state['pot'] + sum(q.street_bet for q in state['players'])
     randomness = random.random()
@@ -132,29 +139,47 @@ def bot_action(seat, state, board):
         return state['cur'] + max(min_raise, pot_now // (4 if kind == 4 else 3))
 
     if to_call == 0:
-        if equity >= 0.55 and randomness < 0.4 and state['raises'] < 4:
+        if equity >= style['raise_edge'] and randomness < style['raise_gate'] \
+                and state['raises'] < 4:
+            return ('raise', raise_amount(4))
+        if style['bluff'] and randomness < 0.12 and state['raises'] < 4:
             return ('raise', raise_amount(4))
         return ('check', 0)
-    if to_call <= BB // 2 and randomness < 0.9:
+    if to_call <= BB // 2 and randomness < style['cheap_call']:
         return ('call', 0)
     ratio = to_call / (pot_now + to_call)
     edge = equity - ratio
-    if edge > 0.14 and not p.folded and randomness < 0.4 and state['raises'] < 4:
+    if edge > style['edge_raise'] and not p.folded \
+            and randomness < style['raise_gate'] and state['raises'] < 4:
         return ('raise', raise_amount(3))
-    if edge > -0.04:
+    if edge > style['edge_call']:
         return ('call', 0)
-    return ('fold', 0) if randomness < 0.72 else ('call', 0)
+    return ('fold', 0) if randomness < style['fold_r'] else ('call', 0)
+
+
+STYLES = {
+    'tight':      dict(raise_edge=0.22, raise_gate=0.30, edge_raise=0.20,
+                       edge_call=-0.02, fold_r=0.85, bluff=False, cheap_call=0.8),
+    'aggressive': dict(raise_edge=0.08, raise_gate=0.55, edge_raise=0.06,
+                       edge_call=-0.08, fold_r=0.30, bluff=True, cheap_call=0.95),
+    'loose':      dict(raise_edge=0.15, raise_gate=0.40, edge_raise=0.12,
+                       edge_call=-0.18, fold_r=0.20, bluff=True, cheap_call=0.99),
+    'passive':    dict(raise_edge=0.35, raise_gate=0.20, edge_raise=0.30,
+                       edge_call=-0.03, fold_r=0.70, bluff=False, cheap_call=0.9),
+}
 
 
 # ─────────── Стол ───────────
 
 class Player:
-    def __init__(self, name, chips, is_human=False):
+    def __init__(self, name, chips, is_human=False, style='tight'):
         self.name = name
         self.chips = chips
         self.is_human = is_human
+        self.style = style
         self.cards = []
         self.street_bet = 0
+        self.stake = 0
         self.folded = False
         self.allin = False
         self.out = False
@@ -172,14 +197,16 @@ def table_rows(state, message=''):
             if seat == 0:
                 continue
             label = labels[(seat - btn) % n]
-            pieces.append(f"{p.name} {c(f'({label})', 'YELLOW')} {money(p.chips)}")
+            icon = STYLE_ICONS.get(p.style, '')
+            pieces.append(f"{icon}{p.name} {c(f'({label})', 'YELLOW')} {money(p.chips)}")
         rows.append('   ' + '       '.join(pieces))
     else:
         for seat, p in enumerate(players):
             if seat == 0:
                 continue
             label = labels[(seat - btn) % n]
-            rows.append(c(f'   {p.name} {c(f"({label})", "YELLOW")} {money(p.chips)}', 'GRAY'))
+            icon = STYLE_ICONS.get(p.style, '')
+            rows.append(c(f'   {icon}{p.name} {c(f"({label})", "YELLOW")} {money(p.chips)}', 'GRAY'))
     label = labels[(0 - btn) % n]
     rows.append(c(f'   ВЫ ({label})  —  стек {money(players[0].chips)}', 'GREEN'))
     board = state['board']
@@ -209,6 +236,10 @@ def _draw(rows, top_lines=None):
 def human_action(state, to_call):
     players = state['players']
     pot = state['pot'] + sum(q.street_bet for q in players)
+    opponents = sum(1 for q in players if not q.folded and not q.allin
+                    and q is not players[0])
+    hint = estimate_equity(players[0].cards, state['board'], opponents,
+                           iterations=200)
     prompt_bits = ['F — фолд']
     if to_call == 0:
         prompt_bits.append('C — чек')
@@ -218,8 +249,11 @@ def human_action(state, to_call):
         min_target = state['cur'] + max(state.get('min_raise', BB), state.get('last_raise', BB))
         prompt_bits.append(f'R — рейз (до {money(min_target)})')
     prompt_bits.append('A — всё')
-    _draw(table_rows(state, message=f"Банк {money(pot)} • для уравнивания {money(to_call)}"),
-          top_lines=state['top_lines'])
+    prompt_bits.append('E — шансы')
+    hint_color = 'GREEN' if hint >= 0.5 else ('YELLOW' if hint >= 0.35 else 'RED')
+    message = (f"Банк {money(pot)} • для уравнивания {money(to_call)}"
+               f" • {c(f'шансы {hint:.0%}', hint_color)}")
+    _draw(table_rows(state, message=message), top_lines=state['top_lines'])
     while True:
         raw = read_input_timeout(c('  ' + ' · '.join(prompt_bits) + '  › ', 'YELLOW'),
                                  AUTO_FOLD_SECONDS)
@@ -239,6 +273,12 @@ def human_action(state, to_call):
             return ('call', 0)
         if kind == 'a':
             return ('allin', 0)
+        if kind == 'e':
+            detailed = estimate_equity(players[0].cards, state['board'],
+                                       opponents, iterations=800)
+            print(c(f'🎯 Ваши шансы против {opponents} соперников: '
+                    f'{detailed:.0%} (точный расчёт Монте-Карло)', 'BLUE'))
+            continue
         if kind == 'r':
             if state['raises'] >= 4:
                 print(c('❌ Лимит рейзов в этом круге исчерпан.', 'RED'))
@@ -281,6 +321,7 @@ def betting_round(state, order):
                 amt = min(to_call, p.chips)
                 p.chips -= amt
                 p.street_bet += amt
+                p.stake += amt
                 if p.is_human:
                     state['human_staked'] += amt
                 if p.chips == 0:
@@ -294,6 +335,7 @@ def betting_round(state, order):
                 amt = target - p.street_bet
                 p.chips -= amt
                 p.street_bet = target
+                p.stake += amt
                 if p.is_human:
                     state['human_staked'] += amt
                 if p.chips == 0:
@@ -308,6 +350,7 @@ def betting_round(state, order):
                 amt = p.chips
                 p.chips = 0
                 p.street_bet = target
+                p.stake += amt
                 p.allin = True
                 if p.is_human:
                     state['human_staked'] += amt
@@ -345,38 +388,75 @@ def _showdown(state):
     a_sleep(1.4)
 
 
+def _split_pots(players, board):
+    """Разбивает общий банк по уровням вложений (сайд-поты при ол-инах).
+
+    Возвращает [(сумма_банка, [победители])] — от основного к побочным.
+    """
+    stakes = {p: p.stake for p in players}
+    levels = sorted({v for v in stakes.values() if v > 0})
+    parts = []
+    prev = 0
+    for lvl in levels:
+        amount = (lvl - prev) * sum(1 for p in players if stakes[p] >= lvl)
+        prev = lvl
+        contenders = [p for p in players if not p.folded and stakes[p] >= lvl]
+        if not contenders or amount == 0:
+            continue
+        if len(contenders) == 1:
+            parts.append((amount, [contenders[0]]))
+            continue
+        best = None
+        winners = []
+        for p in contenders:
+            rank = best_5(p.cards + board)
+            if best is None or rank > best:
+                best, winners = rank, [p]
+            elif rank == best:
+                winners.append(p)
+        parts.append((amount, winners))
+    return parts
+
+
 def _resolve_hand(state):
-    """Распределяет банк. Возвращает долю игрока (0, если он проиграл)."""
+    """Распределяет банки (включая сайд-поты). Возвращает долю игрока."""
     players = state['players']
     pot = state['pot'] + sum(p.street_bet for p in players)
-    alive = [p for p in players if not p.folded]
-    winners = []
-    if len(alive) == 1:
-        winners = alive
-    else:
-        board = state['board']
-        best_rank = None
-        for p in alive:
-            rank = best_5(p.cards + board)
-            if best_rank is None or rank > best_rank:
-                best_rank = rank
-                winners = [p]
-            elif rank == best_rank:
-                winners.append(p)
-    share = pot // len(winners)
-    remainder = pot - share * len(winners)
-    winners[0].chips += remainder
+    parts = _split_pots(players, state['board'])
     human_share = 0
-    for p in winners:
-        p.chips += share
-        if p.is_human:
-            human_share = share
-    names = ', '.join(w.name for w in winners)
-    if human_share:
-        message = c(f'🎉 Вы забрали {money(share)}!', 'GREEN')
-    else:
-        message = c(f'Банк {money(share)} забирает {names}.', 'RED')
-    _draw(table_rows(state, message=message), top_lines=state['top_lines'])
+    rows = []
+    if len(parts) == 1:
+        amount, winners = parts[0]
+        share = amount // len(winners)
+        remainder = amount - share * len(winners)
+        winners[0].chips += remainder
+        for p in winners:
+            p.chips += share
+            if p.is_human:
+                human_share = share
+        names = ', '.join(w.name for w in winners)
+        if human_share:
+            message = c(f'🎉 Вы забрали {money(share)}!', 'GREEN')
+        else:
+            message = c(f'Банк {money(share)} забирает {names}.', 'RED')
+        _draw(table_rows(state, message=message), top_lines=state['top_lines'])
+    elif parts:
+        for i, (amount, winners) in enumerate(parts):
+            share = amount // len(winners)
+            remainder = amount - share * len(winners)
+            winners[0].chips += remainder
+            tag = 'основной банк' if i == 0 else f'побочный банк {i}'
+            for p in winners:
+                p.chips += share
+                if p.is_human:
+                    human_share += share
+            names = ', '.join(w.name for w in winners)
+            if any(w.is_human for w in winners):
+                rows.append(c(f'🎉 {tag} {money(amount)} — вы забираете {money(share)}', 'GREEN'))
+            else:
+                rows.append(c(f'💸 {tag} {money(amount)} — забирает {names}', 'RED'))
+        rows.append(c(f'💰 Всего в банках: {money(pot)}', 'GRAY'))
+        _draw(table_rows(state) + [''] + rows, top_lines=state['top_lines'])
     a_sleep(1.0)
     return human_share
 
@@ -426,7 +506,7 @@ def play_holdem(profile, tournament=None):
         n = 6
         names = BOT_NAMES[:5]
         players = [Player('Вы', 1000, is_human=True)] + \
-                  [Player(name, 1000) for name in names]
+                  [Player(name, 1000, style=BOT_STYLES[name]) for name in names]
         labels = LABELS_6
         blind_sb, blind_bb = SB, BB
         profile.balance -= TOURNEY_FEE
@@ -434,7 +514,8 @@ def play_holdem(profile, tournament=None):
         n = 4
         names = BOT_NAMES[:3]
         players = [Player('Вы', profile.balance, is_human=True)] + \
-                  [Player(name, max(profile.balance * 2, 1000)) for name in names]
+                  [Player(name, max(profile.balance * 2, 1000),
+                          style=BOT_STYLES[name]) for name in names]
         labels = LABELS_4
         blind_sb, blind_bb = SB, BB
 
@@ -469,7 +550,8 @@ def play_holdem(profile, tournament=None):
                     place = alive_bots + 1
                     break
             else:
-                print(c(f'Правила: блайнды {blind_sb}/{blind_bb}, лимит 4 рейза на круг.', 'GRAY'))
+                print(c(f'Правила: блайнды {blind_sb}/{blind_bb}, лимит 4 рейза на круг. '
+                        f'F/C/R/A, E — шансы.', 'GRAY'))
                 for p in players[1:]:
                     if p.chips < blind_bb:
                         p.chips = 1000
@@ -490,6 +572,7 @@ def play_holdem(profile, tournament=None):
             for p in players:
                 p.cards = [deck.pop(), deck.pop()]
                 p.street_bet = 0
+                p.stake = 0
                 p.folded = p.out or p.folded
                 p.allin = False
 
@@ -499,6 +582,7 @@ def play_holdem(profile, tournament=None):
             for seat, blind in ((sb_seat, blind_sb), (bb_seat, blind_bb)):
                 players[seat].chips -= blind
                 players[seat].street_bet = blind
+                players[seat].stake += blind
                 if players[seat].is_human:
                     state['human_staked'] += blind
 

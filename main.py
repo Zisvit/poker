@@ -11,6 +11,7 @@ from casino.slots import play_slots
 from casino.roulette import play_roulette
 from casino.blackjack import play_blackjack
 from casino.holdem import play_holdem
+from casino.craps import play_craps
 
 BANNER = [
     ' ██████╗ █████╗ ███████╗██╗███╗   ██╗ ██████╗ ',
@@ -24,6 +25,7 @@ BANNER = [
 GAME_NAMES = {
     'slots': 'Слоты',
     'roulette': 'Рулетка',
+    'craps': 'Крэпс',
     'blackjack': 'Блэкджек',
     'holdem': 'Холдем',
     'tournament': 'Турниры',
@@ -70,6 +72,24 @@ def show_stats(profile):
         print()
         print(c('📈 График баланса (последние партии):', 'BLUE'))
         print('   ' + sparkline(profile.history))
+    if profile.board:
+        print()
+        print(c('🏅 Доска почёта (топ-10 лучших партий):', 'YELLOW'))
+        for i, entry in enumerate(profile.board, 1):
+            sday = f"{entry['date'][8:10]}.{entry['date'][5:7]}"
+            gname = GAME_NAMES.get(entry['game'], entry['game'])
+            print(c(f'   {i:>2}. {money(entry["profit"]):>8} — {gname:<14}{sday}', 'GRAY'))
+    if profile.sessions:
+        print()
+        print(c('🗓 Сессии по дням (последние 10):', 'BLUE'))
+        days = sorted(profile.sessions.items())[-10:]
+        print(c(f"   {'Дата':<12}{'Игр':>5}{'Побед':>7}{'Профит':>10}", 'YELLOW'))
+        for day, s in days:
+            sday = f"{day[8:10]}.{day[5:7]}.{day[2:4]}"
+            color = 'GREEN' if s['profit'] >= 0 else 'RED'
+            print(f"   {sday:<12}{s['plays']:>5}{s['wins']:>7}{c(money(s['profit']), color):>10}")
+        total = sum(s['profit'] for s in profile.sessions.values())
+        print(c(f"   {'ВСЕГО':<12}{'':>5}{'':>7}{c(money(total), 'GREEN' if total >= 0 else 'RED'):>10}"))
     unlocked = [ACHIEVEMENTS[a] for a in profile.achievements if a in ACHIEVEMENTS]
     if unlocked:
         print()
@@ -207,6 +227,12 @@ def show_rules():
              'улица (11:1), угол (8:1), цвет/чёт/половина (1:1), дюжина и колонка (2:1). '
              'Французские секторы: Voisins (17 номеров), Tiers (12), Orphelins (8). '
              'На «0» половина ставок «цвет/чёт/1-18» возвращается (La Partage).'),
+            ('🎲 Крэпс', 'Два кубика, суммы 2-12. Под линию (Pass): 7/11 — выигрыш, '
+             '2/3/12 — крэпс, иначе «точка», которую нужно повторить до 7 (1:1). '
+             'Против линии (Don\'t): наоборот, 12 на первом броске — возврат. '
+             'Place 4/10 — 9:5, 5/9 — 7:5, 6/8 — 7:6 (число раньше 7). '
+             'Поле: 2/3/4/9/10/11/12, где 2 и 12 платят 2:1. Odds (x2 за линией) — '
+             'честная ставка без края казино.'),
             ('🃏 Блэкджек', 'Цель: набрать ближе к 21, чем дилер, не перебирая. '
              'Король/дама/валет = 10, туз = 1 или 11. Сплит пар, удвоение после первых '
              'двух карт, блэкджек (туз+10) платит 3:2. Страховка доступна при тузе '
@@ -214,7 +240,9 @@ def show_rules():
             ('♠ Техасский холдем', 'Две личные карты + 5 общих. Блайнды: малый/большой '
              'перед каждой раздачей. Круг ставок из 4 этапов: префлоп, флоп, тёрн, '
              'ривер. Лишние 4 рейза за круг. Кнопки: F — фолд, C — чек/колл, '
-             'R — рейз, A — ол-ин. На 25 секунд молчания — автофолд.'),
+             'R — рейз, A — ол-ин, E — шансы (Монте-Карло). На 25 секунд молчания '
+             '— автофолд. Оппоненты играют по стилям 🔥/🧊/🐟. При ол-инах '
+             'банк делится на побочные (сайд-поты).'),
             ('🏆 Турнир', '6 игроков, одинаковые стеки по 1000, взнос 500. '
              'Блайнды удваиваются каждые 6 рук. Кто теряет стек — выбывает. '
              'Призы: 1-е место 1500, 2-е 1000, 3-е 500.'),
@@ -235,7 +263,7 @@ def main_menu(profile):
     clear_screen()
     for line in box(BANNER, 'PURPLE'):
         print(line)
-    print(c('   🎰 СЛОТЫ   •   🎡 РУЛЕТКА   •   🃏 БЛЭКДЖЕК   •   ♠ ХОЛДЕМ', 'GRAY'))
+    print(c('   🎰 СЛОТЫ   •   🎡 РУЛЕТКА   •   🎲 КРЭПС   •   🃏 БЛЭКДЖЕК   •   ♠ ХОЛДЕМ', 'GRAY'))
     print()
     menu_lines = [
         c(f'💰 Баланс: {money(profile.balance)}', 'GREEN'),
@@ -243,13 +271,14 @@ def main_menu(profile):
         '',
         ' 1) 🎰 Слоты',
         ' 2) 🎡 Рулетка',
-        ' 3) 🃏 Блэкджек',
-        ' 4) ♠ Техасский холдем',
-        ' 5) 📊 Статистика',
-        ' 6) 💼 Касса и профиль',
-        ' 7) 💵 Быстрый депозит +1000',
-        ' 8) ⚙️ Настройки',
-        ' 9) 📖 Правила',
+        ' 3) 🎲 Крэпс',
+        ' 4) 🃏 Блэкджек',
+        ' 5) ♠ Техасский холдем',
+        ' 6) 📊 Статистика',
+        ' 7) 💼 Касса и профиль',
+        ' 8) 💵 Быстрый депозит +1000',
+        ' 9) ⚙️ Настройки',
+        ' 10) 📖 Правила',
         ' Q) Выход',
     ]
     for line in menu_lines:
@@ -268,21 +297,23 @@ def run(profile):
         elif choice == '2':
             play_roulette(profile)
         elif choice == '3':
-            play_blackjack(profile)
+            play_craps(profile)
         elif choice == '4':
-            play_holdem(profile)
+            play_blackjack(profile)
         elif choice == '5':
+            play_holdem(profile)
+        elif choice == '6':
             show_stats(profile)
-        elif choice in ('6', 'к'):
+        elif choice in ('7', 'к'):
             cashier(profile)
-        elif choice == '7':
+        elif choice == '8':
             profile.balance += 1000
             profile.save()
             print(c('💵 Депозит зачислен: +$1000', 'GREEN'))
             press_enter()
-        elif choice == '8':
-            settings_menu(profile)
         elif choice == '9':
+            settings_menu(profile)
+        elif choice == '10':
             show_rules()
         elif choice in ('q', 'в'):
             return

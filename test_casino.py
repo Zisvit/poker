@@ -8,7 +8,10 @@ from casino.roulette import (CALL_BETS, COLUMNS, VOISINS_NUMS, TIERS_NUMS,
                              dozen_numbers, is_adjacent, is_corner,
                              la_partage, street_numbers)
 from casino.blackjack import Card, hand_value, is_blackjack
-from casino.holdem import best_5, estimate_equity, preflop_score, rank_5
+from casino.holdem import (Player, _split_pots, best_5, estimate_equity,
+                           preflop_score, rank_5)
+from casino.craps import (FIELD_RETURN, ODDS_PAY, PLACE_PAY, sim_dont,
+                          sim_field, sim_pass, sim_place)
 
 
 class SlotsTest(unittest.TestCase):
@@ -185,6 +188,128 @@ class HoldemTest(unittest.TestCase):
                                [('A', '♦'), ('K', '♠'), ('9', '♥')],
                                2, iterations=400)
         self.assertGreater(made, 0.8)
+
+
+class SidePotsTest(unittest.TestCase):
+    """Побочные банки при ол-инах с разными стеками."""
+
+    BOARD = [('9', '♦'), ('9', '♥'), ('2', '♣'), ('3', '♣'), ('4', '♣')]
+
+    def make(self, stakes, cards, folded=None):
+        players = []
+        for i, (stake, cards_i) in enumerate(zip(stakes, cards)):
+            p = Player(f'P{i}', 0, is_human=(i == 0))
+            p.stake = stake
+            p.cards = list(cards_i)
+            p.folded = bool(folded and i in folded)
+            players.append(p)
+        return players
+
+    def test_single_pot(self):
+        hum = ('A', '♠'), ('A', '♥')
+        bot = ('K', '♠'), ('K', '♥')
+        players = self.make([100, 100], [hum, bot])
+        parts = _split_pots(players, self.BOARD)
+        self.assertEqual(len(parts), 1)
+        self.assertEqual(parts[0][0], 200)
+        self.assertEqual(parts[0][1], [players[0]])
+
+    def test_main_and_side(self):
+        hum = ('A', '♠'), ('A', '♥')
+        bot1 = ('K', '♠'), ('K', '♥')
+        bot2 = ('Q', '♠'), ('Q', '♥')
+        players = self.make([100, 100, 50], [hum, bot1, bot2])
+        parts = _split_pots(players, self.BOARD)
+        self.assertEqual([(amt, [w.name for w in ws]) for amt, ws in parts],
+                         [(150, ['P0']), (100, ['P0'])])
+
+    def test_side_won_by_shorter(self):
+        hum = ('A', '♠'), ('A', '♥')
+        bot1 = ('K', '♠'), ('K', '♥')
+        bot2 = ('Q', '♠'), ('Q', '♥')
+        players = self.make([100, 200, 50], [hum, bot1, bot2])
+        parts = _split_pots(players, self.BOARD)
+        by_name = [(amt, [w.name for w in ws]) for amt, ws in parts]
+        self.assertEqual(by_name, [(150, ['P0']), (100, ['P0']), (100, ['P1'])])
+
+    def test_deep_stack_wins_side_pot(self):
+        """Лучшая рука у длинного стека забирает побочный банк."""
+        hum = ('A', '♠'), ('A', '♥')
+        bot1 = ('K', '♠'), ('K', '♥')
+        bot2 = ('Q', '♠'), ('Q', '♥')
+        players = self.make([50, 200, 200], [hum, bot1, bot2])
+        parts = _split_pots(players, self.BOARD)
+        by_name = [(amt, [w.name for w in ws]) for amt, ws in parts]
+        self.assertEqual(by_name, [(150, ['P0']), (300, ['P1'])])
+
+    def test_folded_player_excluded(self):
+        hum = ('A', '♠'), ('A', '♥')
+        bot1 = ('K', '♠'), ('K', '♥')
+        bot2 = ('Q', '♠'), ('Q', '♥')
+        players = self.make([100, 200, 50], [hum, bot1, bot2], folded={2})
+        parts = _split_pots(players, self.BOARD)
+        by_name = [(amt, [w.name for w in ws]) for amt, ws in parts]
+        self.assertEqual(by_name, [(150, ['P0']), (100, ['P0']), (100, ['P1'])])
+
+    def test_folded_player_gets_nothing(self):
+        """Деньги сбросившегося распределяются победителям, сам он — нет."""
+        hum = ('A', '♠'), ('A', '♥')
+        bot1 = ('K', '♠'), ('K', '♥')
+        bot2 = ('Q', '♠'), ('Q', '♥')
+        players = self.make([100, 100, 50], [hum, bot1, bot2], folded={1})
+        parts = _split_pots(players, self.BOARD)
+        total = sum(amt for amt, _ in parts)
+        self.assertEqual(total, 250)
+        self.assertNotIn(players[1], [w for _, ws in parts for w in ws])
+
+
+class CrapsTest(unittest.TestCase):
+    """Ставки крэпса: таблицы и честность выплат."""
+
+    def test_field_table(self):
+        for s in (2, 12):
+            self.assertEqual(FIELD_RETURN[s], 3)
+        for s in (3, 4, 9, 10, 11):
+            self.assertEqual(FIELD_RETURN[s], 2)
+        for s in (5, 6, 7, 8):
+            self.assertNotIn(s, FIELD_RETURN)
+
+    def test_place_pays(self):
+        self.assertEqual(PLACE_PAY[4], '9:5')
+        self.assertEqual(PLACE_PAY[5], '7:5')
+        self.assertEqual(PLACE_PAY[6], '7:6')
+        self.assertEqual(ODDS_PAY[10], '2:1')
+        self.assertEqual(ODDS_PAY[8], '6:5')
+
+    def test_sim_pass_ev(self):
+        import random
+        rng = random.Random(42)
+        ev = sum(sim_pass(rng) for _ in range(50000)) / 50000
+        self.assertAlmostEqual(ev, 0.9859, delta=0.02)
+
+    def test_sim_dont_ev(self):
+        import random
+        rng = random.Random(7)
+        ev = sum(sim_dont(rng) for _ in range(50000)) / 50000
+        self.assertAlmostEqual(ev, 0.9864, delta=0.02)
+
+    def test_sim_place_6_ev(self):
+        import random
+        rng = random.Random(11)
+        ev = sum(sim_place(6, rng) for _ in range(30000)) / 30000
+        self.assertAlmostEqual(ev, 0.9848, delta=0.015)
+
+    def test_sim_place_4_ev(self):
+        import random
+        rng = random.Random(3)
+        ev = sum(sim_place(4, rng) for _ in range(30000)) / 30000
+        self.assertAlmostEqual(ev, 0.9333, delta=0.02)
+
+    def test_sim_field_ev(self):
+        import random
+        rng = random.Random(5)
+        ev = sum(sim_field(rng) for _ in range(50000)) / 50000
+        self.assertAlmostEqual(ev, 0.9444, delta=0.02)
 
 
 class SimTest(unittest.TestCase):

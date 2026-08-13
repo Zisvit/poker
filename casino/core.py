@@ -192,6 +192,8 @@ class Profile:
         self.biggest = 0
         self.achievements = []
         self.history = []
+        self.sessions = {}
+        self.board = []
         self.settings = {'speed': 1, 'accent': 'PURPLE'}
         self._load()
 
@@ -212,6 +214,8 @@ class Profile:
         self.biggest = int(data.get('biggest', 0))
         self.achievements = list(data.get('achievements') or [])
         self.history = list(data.get('history') or [])[-100:]
+        self.sessions = data.get('sessions') or {}
+        self.board = list(data.get('board') or [])[:10]
         self.settings = data.get('settings') or self.settings
         if 'spins' in self.stats:
             old = self.stats
@@ -228,13 +232,22 @@ class Profile:
 
     def record(self, game, bet, returned):
         s = self.stat(game)
+        profit = returned - bet
         s['plays'] += 1
-        s['wins'] += returned > bet
-        s['profit'] += returned - bet
-        s['best'] = max(s.get('best', 0), returned - bet)
+        s['wins'] += profit > 0
+        s['profit'] += profit
+        s['best'] = max(s.get('best', 0), profit)
         self.biggest = max(self.biggest, returned)
         self.history.append(self.balance)
         self.history = self.history[-100:]
+        day = time.strftime('%Y-%m-%d')
+        session = self.sessions.setdefault(day, {'plays': 0, 'wins': 0, 'profit': 0})
+        session['plays'] += 1
+        session['wins'] += profit > 0
+        session['profit'] += profit
+        if profit > 0:
+            self.board.append({'game': game, 'profit': profit, 'date': day})
+            self.board = sorted(self.board, key=lambda x: -x['profit'])[:10]
         if s['wins'] > 0:
             self.unlock('first_win')
         if self.balance >= 5000:
@@ -250,6 +263,7 @@ class Profile:
     def save(self):
         payload = {'balance': self.balance, 'stats': self.stats, 'biggest': self.biggest,
                    'achievements': self.achievements, 'history': self.history,
+                   'sessions': self.sessions, 'board': self.board,
                    'settings': self.settings}
         try:
             directory = os.path.dirname(SAVE_PATH) or '.'
