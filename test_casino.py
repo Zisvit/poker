@@ -3,34 +3,57 @@
 import unittest
 
 from casino.slots import LINES, evaluate, line_payout
-from casino.roulette import (CALL_BETS, COLUMNS, VOISINS_NUMS, TIERS_NUMS,
-                             ORPHELINS_NUMS, bet_wins, color_of,
-                             dozen_numbers, is_adjacent, is_corner,
-                             la_partage, street_numbers)
-from casino.blackjack import Card, hand_value, is_blackjack
-from casino.holdem import (Player, _split_pots, best_5, estimate_equity,
-                           preflop_score, rank_5)
-from casino.craps import (FIELD_RETURN, ODDS_PAY, PLACE_PAY, sim_dont,
-                          sim_field, sim_pass, sim_place)
+from casino.roulette import (
+    CALL_BETS,
+    COLUMNS,
+    VOISINS_NUMS,
+    TIERS_NUMS,
+    ORPHELINS_NUMS,
+    bet_wins,
+    color_of,
+    dozen_numbers,
+    is_adjacent,
+    is_corner,
+    la_partage,
+    street_numbers,
+)
+from casino.blackjack import Card, hand_value, is_blackjack, parse_bj_action
+from casino.holdem import (
+    Player,
+    _split_pots,
+    best_5,
+    estimate_equity,
+    preflop_score,
+    rank_5,
+)
+from casino.craps import (
+    FIELD_RETURN,
+    ODDS_PAY,
+    PLACE_PAY,
+    sim_dont,
+    sim_field,
+    sim_pass,
+    sim_place,
+)
 from casino.core import challenge_desc, generate_challenges, rus_plural
 
 
 class SlotsTest(unittest.TestCase):
     def test_triple(self):
-        mult, cells = line_payout(['💎', '💎', '💎'])
+        mult, cells = line_payout(["💎", "💎", "💎"])
         self.assertEqual(mult, 20)
         self.assertEqual(cells, {0, 1, 2})
 
     def test_pairs(self):
-        self.assertEqual(line_payout(['🍒', '🍒', '🍉'])[0], 2)
-        self.assertEqual(line_payout(['🍉', '🍒', '🍉'])[0], 2)
-        self.assertEqual(line_payout(['🍉', '🍒', '🍒'])[0], 2)
+        self.assertEqual(line_payout(["🍒", "🍒", "🍉"])[0], 2)
+        self.assertEqual(line_payout(["🍉", "🍒", "🍉"])[0], 2)
+        self.assertEqual(line_payout(["🍉", "🍒", "🍒"])[0], 2)
 
     def test_no_win(self):
-        self.assertEqual(line_payout(['🍒', '🍉', '🍇'])[0], 0)
+        self.assertEqual(line_payout(["🍒", "🍉", "🍇"])[0], 0)
 
     def test_evaluate_lines(self):
-        grid = [['🍒', '🍒', '🍒'], ['💎', '💎', '💎'], ['🍉', '🍇', '🍒']]
+        grid = [["🍒", "🍒", "🍒"], ["💎", "💎", "💎"], ["🍉", "🍇", "🍒"]]
         results = evaluate(grid, LINES[3])
         self.assertEqual(results[0][0], 5)
         self.assertEqual(results[1][0], 20)
@@ -39,9 +62,9 @@ class SlotsTest(unittest.TestCase):
 
 class RouletteTest(unittest.TestCase):
     def test_colors(self):
-        self.assertEqual(color_of(0), 'GREEN')
-        self.assertEqual(color_of(1), 'RED')
-        self.assertEqual(color_of(2), 'WHITE')
+        self.assertEqual(color_of(0), "GREEN")
+        self.assertEqual(color_of(1), "RED")
+        self.assertEqual(color_of(2), "WHITE")
 
     def test_adjacency(self):
         self.assertTrue(is_adjacent(1, 2))
@@ -63,45 +86,45 @@ class RouletteTest(unittest.TestCase):
 
     def test_bets(self):
         cases = [
-            ({'kind': 'num', 'number': 7}, 7, True),
-            ({'kind': 'split', 'numbers': {1, 4}}, 4, True),
-            ({'kind': 'split', 'numbers': {1, 4}}, 2, False),
-            ({'kind': 'street', 'numbers': {4, 5, 6}}, 5, True),
-            ({'kind': 'corner', 'numbers': {1, 2, 4, 5}}, 1, True),
-            ({'kind': 'color', 'color': 'RED'}, 3, True),
-            ({'kind': 'color', 'color': 'RED'}, 2, False),
-            ({'kind': 'parity', 'parity': 'even'}, 8, True),
-            ({'kind': 'parity', 'parity': 'even'}, 7, False),
-            ({'kind': 'half', 'numbers': set(range(1, 19))}, 12, True),
-            ({'kind': 'half', 'numbers': set(range(1, 19))}, 20, False),
-            ({'kind': 'dozen', 'numbers': set(range(25, 37))}, 30, True),
-            ({'kind': 'column', 'numbers': COLUMNS[2]}, 35, True),
-            ({'kind': 'column', 'numbers': COLUMNS[2]}, 34, False),
+            ({"kind": "num", "number": 7}, 7, True),
+            ({"kind": "split", "numbers": {1, 4}}, 4, True),
+            ({"kind": "split", "numbers": {1, 4}}, 2, False),
+            ({"kind": "street", "numbers": {4, 5, 6}}, 5, True),
+            ({"kind": "corner", "numbers": {1, 2, 4, 5}}, 1, True),
+            ({"kind": "color", "color": "RED"}, 3, True),
+            ({"kind": "color", "color": "RED"}, 2, False),
+            ({"kind": "parity", "parity": "even"}, 8, True),
+            ({"kind": "parity", "parity": "even"}, 7, False),
+            ({"kind": "half", "numbers": set(range(1, 19))}, 12, True),
+            ({"kind": "half", "numbers": set(range(1, 19))}, 20, False),
+            ({"kind": "dozen", "numbers": set(range(25, 37))}, 30, True),
+            ({"kind": "column", "numbers": COLUMNS[2]}, 35, True),
+            ({"kind": "column", "numbers": COLUMNS[2]}, 34, False),
         ]
         for bet, num, expected in cases:
-            with self.subTest(kind=bet['kind']):
+            with self.subTest(kind=bet["kind"]):
                 self.assertEqual(bet_wins(bet, num), expected)
 
     def test_call_bets_sizes(self):
         self.assertEqual(len(VOISINS_NUMS), 17)
         self.assertEqual(len(TIERS_NUMS), 12)
         self.assertEqual(len(ORPHELINS_NUMS), 8)
-        self.assertEqual(CALL_BETS['voisins'][0], 'Соседи нуля (Voisins)')
-        self.assertAlmostEqual(CALL_BETS['voisins'][2] + 1, 36 / 17)
-        self.assertAlmostEqual(CALL_BETS['tiers'][2] + 1, 3.0)
-        self.assertAlmostEqual(CALL_BETS['orphelins'][2] + 1, 36 / 8)
+        self.assertEqual(CALL_BETS["voisins"][0], "Соседи нуля (Voisins)")
+        self.assertAlmostEqual(CALL_BETS["voisins"][2] + 1, 36 / 17)
+        self.assertAlmostEqual(CALL_BETS["tiers"][2] + 1, 3.0)
+        self.assertAlmostEqual(CALL_BETS["orphelins"][2] + 1, 36 / 8)
 
     def test_call_bets_wins(self):
-        bet = {'kind': 'call', 'numbers': VOISINS_NUMS, 'mult': 37 / 17 - 1}
+        bet = {"kind": "call", "numbers": VOISINS_NUMS, "mult": 37 / 17 - 1}
         self.assertTrue(bet_wins(bet, 0))
         self.assertTrue(bet_wins(bet, 25))
         self.assertFalse(bet_wins(bet, 17))
         self.assertFalse(bet_wins(bet, 34))
 
     def test_la_partage(self):
-        even = {'kind': 'parity', 'parity': 'even'}
-        color = {'kind': 'color', 'color': 'RED'}
-        num = {'kind': 'num', 'number': 7}
+        even = {"kind": "parity", "parity": "even"}
+        color = {"kind": "color", "color": "RED"}
+        num = {"kind": "num", "number": 7}
         self.assertTrue(la_partage(even, 0))
         self.assertTrue(la_partage(color, 0))
         self.assertFalse(la_partage(num, 0))
@@ -120,86 +143,159 @@ class BlackjackTest(unittest.TestCase):
         return [Card(r, s) for r, s in cards]
 
     def test_values(self):
-        self.assertEqual(hand_value(self.make(('A', '♠'), ('J', '♥'))), (21, True))
-        self.assertEqual(hand_value(self.make(('A', '♠'), ('A', '♥'), ('9', '♦'))), (21, True))
-        self.assertEqual(hand_value(self.make(('A', '♠'), ('A', '♥'), ('A', '♦'))), (13, True))
-        self.assertEqual(hand_value(self.make(('A', '♠'), ('9', '♥'), ('5', '♦'))), (15, False))
-        self.assertEqual(hand_value(self.make(('K', '♠'), ('Q', '♥'), ('3', '♦'))), (23, False))
-        self.assertEqual(hand_value(self.make(('7', '♠'), ('8', '♥'), ('6', '♦'))), (21, False))
+        self.assertEqual(hand_value(self.make(("A", "♠"), ("J", "♥"))), (21, True))
+        self.assertEqual(
+            hand_value(self.make(("A", "♠"), ("A", "♥"), ("9", "♦"))), (21, True)
+        )
+        self.assertEqual(
+            hand_value(self.make(("A", "♠"), ("A", "♥"), ("A", "♦"))), (13, True)
+        )
+        self.assertEqual(
+            hand_value(self.make(("A", "♠"), ("9", "♥"), ("5", "♦"))), (15, False)
+        )
+        self.assertEqual(
+            hand_value(self.make(("K", "♠"), ("Q", "♥"), ("3", "♦"))), (23, False)
+        )
+        self.assertEqual(
+            hand_value(self.make(("7", "♠"), ("8", "♥"), ("6", "♦"))), (21, False)
+        )
 
     def test_blackjack(self):
-        self.assertTrue(is_blackjack(self.make(('A', '♠'), ('K', '♥'))))
-        self.assertFalse(is_blackjack(self.make(('A', '♠'), ('A', '♥'), ('9', '♦'))))
-        self.assertFalse(is_blackjack(self.make(('10', '♠'), ('K', '♥'))))
+        self.assertTrue(is_blackjack(self.make(("A", "♠"), ("K", "♥"))))
+        self.assertFalse(is_blackjack(self.make(("A", "♠"), ("A", "♥"), ("9", "♦"))))
+        self.assertFalse(is_blackjack(self.make(("10", "♠"), ("K", "♥"))))
+
+    def test_parse_actions_digits(self):
+        self.assertEqual(parse_bj_action("1", False), "hit")
+        self.assertEqual(parse_bj_action("2", False), "stand")
+        self.assertEqual(parse_bj_action("3", True), "double")
+        self.assertIsNone(parse_bj_action("3", False))
+        self.assertIsNone(parse_bj_action("9", True))
+
+    def test_parse_actions_cyrillic(self):
+        # Кириллица в любой раскладке не должна ломать игру.
+        self.assertEqual(parse_bj_action("с", False), "stand")
+        self.assertEqual(parse_bj_action("С", True), "stand")
+        self.assertEqual(parse_bj_action("ы", False), "stand")
+        self.assertEqual(parse_bj_action("д", True), "double")
+        self.assertEqual(parse_bj_action("ВЗЯТЬ", False), "hit")
+        self.assertEqual(parse_bj_action("s", False), "stand")
+        self.assertEqual(parse_bj_action("h", True), "hit")
+
+    def test_read_input_cyrillic_ascii_locale(self):
+        # Эмуляция терминала с не-UTF-8 локалью: stdin декодируется как ascii,
+        # но кириллический ввод обязан прочитаться без UnicodeDecodeError.
+        import io
+        import sys
+        from casino import core
+
+        fake = io.TextIOWrapper(io.BytesIO("с\n".encode("utf-8")), encoding="ascii")
+        old = sys.stdin
+        sys.stdin = fake
+        try:
+            self.assertEqual(core.read_input("› "), "с")
+        finally:
+            sys.stdin = old
 
 
 class HoldemTest(unittest.TestCase):
     def test_rank_5(self):
-        self.assertEqual(rank_5([('A', '♠'), ('K', '♠'), ('Q', '♠'), ('J', '♠'), ('T', '♠')])[0], 8)
-        self.assertEqual(rank_5([('9', '♥'), ('8', '♥'), ('7', '♥'), ('6', '♥'), ('5', '♥')])[0], 8)
-        self.assertEqual(rank_5([('7', '♠'), ('7', '♥'), ('7', '♦'), ('7', '♣'), ('K', '♠')])[0], 7)
-        self.assertEqual(rank_5([('7', '♠'), ('7', '♥'), ('7', '♦'), ('K', '♣'), ('K', '♠')])[0], 6)
-        self.assertEqual(rank_5([('2', '♠'), ('5', '♥'), ('9', '♦'), ('J', '♣'), ('K', '♠')])[0], 0)
+        self.assertEqual(
+            rank_5([("A", "♠"), ("K", "♠"), ("Q", "♠"), ("J", "♠"), ("T", "♠")])[0], 8
+        )
+        self.assertEqual(
+            rank_5([("9", "♥"), ("8", "♥"), ("7", "♥"), ("6", "♥"), ("5", "♥")])[0], 8
+        )
+        self.assertEqual(
+            rank_5([("7", "♠"), ("7", "♥"), ("7", "♦"), ("7", "♣"), ("K", "♠")])[0], 7
+        )
+        self.assertEqual(
+            rank_5([("7", "♠"), ("7", "♥"), ("7", "♦"), ("K", "♣"), ("K", "♠")])[0], 6
+        )
+        self.assertEqual(
+            rank_5([("2", "♠"), ("5", "♥"), ("9", "♦"), ("J", "♣"), ("K", "♠")])[0], 0
+        )
 
     def test_wheel_straight(self):
-        rank = rank_5([('A', '♠'), ('2', '♥'), ('3', '♦'), ('4', '♣'), ('5', '♠')])
+        rank = rank_5([("A", "♠"), ("2", "♥"), ("3", "♦"), ("4", "♣"), ("5", "♠")])
         self.assertEqual(rank, (4, 5))
 
     def test_comparisons(self):
-        sf = rank_5([('9', '♥'), ('8', '♥'), ('7', '♥'), ('6', '♥'), ('5', '♥')])
-        flush = rank_5([('A', '♠'), ('K', '♥'), ('Q', '♦'), ('J', '♣'), ('9', '♠')])
+        sf = rank_5([("9", "♥"), ("8", "♥"), ("7", "♥"), ("6", "♥"), ("5", "♥")])
+        flush = rank_5([("A", "♠"), ("K", "♥"), ("Q", "♦"), ("J", "♣"), ("9", "♠")])
         self.assertGreater(sf, flush)
-        quads = rank_5([('7', '♠'), ('7', '♥'), ('7', '♦'), ('7', '♣'), ('K', '♠')])
-        full = rank_5([('7', '♠'), ('7', '♥'), ('7', '♦'), ('K', '♣'), ('K', '♠')])
+        quads = rank_5([("7", "♠"), ("7", "♥"), ("7", "♦"), ("7", "♣"), ("K", "♠")])
+        full = rank_5([("7", "♠"), ("7", "♥"), ("7", "♦"), ("K", "♣"), ("K", "♠")])
         self.assertGreater(quads, full)
-        pair_a = rank_5([('A', '♠'), ('A', '♥'), ('7', '♦'), ('6', '♣'), ('3', '♠')])
-        pair_k = rank_5([('K', '♠'), ('K', '♥'), ('A', '♦'), ('7', '♣'), ('2', '♠')])
+        pair_a = rank_5([("A", "♠"), ("A", "♥"), ("7", "♦"), ("6", "♣"), ("3", "♠")])
+        pair_k = rank_5([("K", "♠"), ("K", "♥"), ("A", "♦"), ("7", "♣"), ("2", "♠")])
         self.assertGreater(pair_a, pair_k)
 
     def test_best_5(self):
-        cards = [('A', '♠'), ('K', '♠'), ('Q', '♠'), ('J', '♠'), ('T', '♠'),
-                 ('2', '♥'), ('3', '♦')]
+        cards = [
+            ("A", "♠"),
+            ("K", "♠"),
+            ("Q", "♠"),
+            ("J", "♠"),
+            ("T", "♠"),
+            ("2", "♥"),
+            ("3", "♦"),
+        ]
         self.assertEqual(best_5(cards)[0], 8)
-        cards = [('A', '♠'), ('2', '♥'), ('3', '♦'), ('4', '♣'), ('5', '♠'),
-                 ('K', '♥'), ('K', '♦')]
+        cards = [
+            ("A", "♠"),
+            ("2", "♥"),
+            ("3", "♦"),
+            ("4", "♣"),
+            ("5", "♠"),
+            ("K", "♥"),
+            ("K", "♦"),
+        ]
         self.assertGreater(best_5(cards), (1, 13, 5, 4, 3, 2))
 
     def test_split_detection(self):
-        r1 = rank_5([('A', '♠'), ('A', '♥'), ('7', '♦'), ('6', '♣'), ('3', '♠')])
-        r2 = rank_5([('A', '♦'), ('A', '♣'), ('7', '♥'), ('6', '♥'), ('3', '♥')])
+        r1 = rank_5([("A", "♠"), ("A", "♥"), ("7", "♦"), ("6", "♣"), ("3", "♠")])
+        r2 = rank_5([("A", "♦"), ("A", "♣"), ("7", "♥"), ("6", "♥"), ("3", "♥")])
         self.assertEqual(r1, r2)
 
     def test_preflop_score(self):
-        self.assertGreater(preflop_score([('A', '♠'), ('A', '♥')]),
-                           preflop_score([('2', '♠'), ('7', '♥')]))
+        self.assertGreater(
+            preflop_score([("A", "♠"), ("A", "♥")]),
+            preflop_score([("2", "♠"), ("7", "♥")]),
+        )
 
     def test_equity_aa_beats_27(self):
         import random
+
         random.seed(42)
-        aa = estimate_equity([('A', '♠'), ('A', '♥')], [], 1, iterations=400)
-        low = estimate_equity([('2', '♠'), ('7', '♥')], [], 1, iterations=400)
+        aa = estimate_equity([("A", "♠"), ("A", "♥")], [], 1, iterations=400)
+        low = estimate_equity([("2", "♠"), ("7", "♥")], [], 1, iterations=400)
         self.assertGreater(aa, 0.6)
         self.assertLess(low, 0.5)
         self.assertGreater(aa, low)
 
     def test_equity_favor_board(self):
         import random
+
         random.seed(7)
-        made = estimate_equity([('A', '♠'), ('A', '♥')],
-                               [('A', '♦'), ('K', '♠'), ('9', '♥')],
-                               2, iterations=400)
+        made = estimate_equity(
+            [("A", "♠"), ("A", "♥")],
+            [("A", "♦"), ("K", "♠"), ("9", "♥")],
+            2,
+            iterations=400,
+        )
         self.assertGreater(made, 0.8)
 
 
 class SidePotsTest(unittest.TestCase):
     """Побочные банки при ол-инах с разными стеками."""
 
-    BOARD = [('9', '♦'), ('9', '♥'), ('2', '♣'), ('3', '♣'), ('4', '♣')]
+    BOARD = [("9", "♦"), ("9", "♥"), ("2", "♣"), ("3", "♣"), ("4", "♣")]
 
     def make(self, stakes, cards, folded=None):
         players = []
         for i, (stake, cards_i) in enumerate(zip(stakes, cards)):
-            p = Player(f'P{i}', 0, is_human=(i == 0))
+            p = Player(f"P{i}", 0, is_human=(i == 0))
             p.stake = stake
             p.cards = list(cards_i)
             p.folded = bool(folded and i in folded)
@@ -207,8 +303,8 @@ class SidePotsTest(unittest.TestCase):
         return players
 
     def test_single_pot(self):
-        hum = ('A', '♠'), ('A', '♥')
-        bot = ('K', '♠'), ('K', '♥')
+        hum = ("A", "♠"), ("A", "♥")
+        bot = ("K", "♠"), ("K", "♥")
         players = self.make([100, 100], [hum, bot])
         parts = _split_pots(players, self.BOARD)
         self.assertEqual(len(parts), 1)
@@ -216,47 +312,49 @@ class SidePotsTest(unittest.TestCase):
         self.assertEqual(parts[0][1], [players[0]])
 
     def test_main_and_side(self):
-        hum = ('A', '♠'), ('A', '♥')
-        bot1 = ('K', '♠'), ('K', '♥')
-        bot2 = ('Q', '♠'), ('Q', '♥')
+        hum = ("A", "♠"), ("A", "♥")
+        bot1 = ("K", "♠"), ("K", "♥")
+        bot2 = ("Q", "♠"), ("Q", "♥")
         players = self.make([100, 100, 50], [hum, bot1, bot2])
         parts = _split_pots(players, self.BOARD)
-        self.assertEqual([(amt, [w.name for w in ws]) for amt, ws in parts],
-                         [(150, ['P0']), (100, ['P0'])])
+        self.assertEqual(
+            [(amt, [w.name for w in ws]) for amt, ws in parts],
+            [(150, ["P0"]), (100, ["P0"])],
+        )
 
     def test_side_won_by_shorter(self):
-        hum = ('A', '♠'), ('A', '♥')
-        bot1 = ('K', '♠'), ('K', '♥')
-        bot2 = ('Q', '♠'), ('Q', '♥')
+        hum = ("A", "♠"), ("A", "♥")
+        bot1 = ("K", "♠"), ("K", "♥")
+        bot2 = ("Q", "♠"), ("Q", "♥")
         players = self.make([100, 200, 50], [hum, bot1, bot2])
         parts = _split_pots(players, self.BOARD)
         by_name = [(amt, [w.name for w in ws]) for amt, ws in parts]
-        self.assertEqual(by_name, [(150, ['P0']), (100, ['P0']), (100, ['P1'])])
+        self.assertEqual(by_name, [(150, ["P0"]), (100, ["P0"]), (100, ["P1"])])
 
     def test_deep_stack_wins_side_pot(self):
         """Лучшая рука у длинного стека забирает побочный банк."""
-        hum = ('A', '♠'), ('A', '♥')
-        bot1 = ('K', '♠'), ('K', '♥')
-        bot2 = ('Q', '♠'), ('Q', '♥')
+        hum = ("A", "♠"), ("A", "♥")
+        bot1 = ("K", "♠"), ("K", "♥")
+        bot2 = ("Q", "♠"), ("Q", "♥")
         players = self.make([50, 200, 200], [hum, bot1, bot2])
         parts = _split_pots(players, self.BOARD)
         by_name = [(amt, [w.name for w in ws]) for amt, ws in parts]
-        self.assertEqual(by_name, [(150, ['P0']), (300, ['P1'])])
+        self.assertEqual(by_name, [(150, ["P0"]), (300, ["P1"])])
 
     def test_folded_player_excluded(self):
-        hum = ('A', '♠'), ('A', '♥')
-        bot1 = ('K', '♠'), ('K', '♥')
-        bot2 = ('Q', '♠'), ('Q', '♥')
+        hum = ("A", "♠"), ("A", "♥")
+        bot1 = ("K", "♠"), ("K", "♥")
+        bot2 = ("Q", "♠"), ("Q", "♥")
         players = self.make([100, 200, 50], [hum, bot1, bot2], folded={2})
         parts = _split_pots(players, self.BOARD)
         by_name = [(amt, [w.name for w in ws]) for amt, ws in parts]
-        self.assertEqual(by_name, [(150, ['P0']), (100, ['P0']), (100, ['P1'])])
+        self.assertEqual(by_name, [(150, ["P0"]), (100, ["P0"]), (100, ["P1"])])
 
     def test_folded_player_gets_nothing(self):
         """Деньги сбросившегося распределяются победителям, сам он — нет."""
-        hum = ('A', '♠'), ('A', '♥')
-        bot1 = ('K', '♠'), ('K', '♥')
-        bot2 = ('Q', '♠'), ('Q', '♥')
+        hum = ("A", "♠"), ("A", "♥")
+        bot1 = ("K", "♠"), ("K", "♥")
+        bot2 = ("Q", "♠"), ("Q", "♥")
         players = self.make([100, 100, 50], [hum, bot1, bot2], folded={1})
         parts = _split_pots(players, self.BOARD)
         total = sum(amt for amt, _ in parts)
@@ -276,38 +374,43 @@ class CrapsTest(unittest.TestCase):
             self.assertNotIn(s, FIELD_RETURN)
 
     def test_place_pays(self):
-        self.assertEqual(PLACE_PAY[4], '9:5')
-        self.assertEqual(PLACE_PAY[5], '7:5')
-        self.assertEqual(PLACE_PAY[6], '7:6')
-        self.assertEqual(ODDS_PAY[10], '2:1')
-        self.assertEqual(ODDS_PAY[8], '6:5')
+        self.assertEqual(PLACE_PAY[4], "9:5")
+        self.assertEqual(PLACE_PAY[5], "7:5")
+        self.assertEqual(PLACE_PAY[6], "7:6")
+        self.assertEqual(ODDS_PAY[10], "2:1")
+        self.assertEqual(ODDS_PAY[8], "6:5")
 
     def test_sim_pass_ev(self):
         import random
+
         rng = random.Random(42)
         ev = sum(sim_pass(rng) for _ in range(50000)) / 50000
         self.assertAlmostEqual(ev, 0.9859, delta=0.02)
 
     def test_sim_dont_ev(self):
         import random
+
         rng = random.Random(7)
         ev = sum(sim_dont(rng) for _ in range(50000)) / 50000
         self.assertAlmostEqual(ev, 0.9864, delta=0.02)
 
     def test_sim_place_6_ev(self):
         import random
+
         rng = random.Random(11)
         ev = sum(sim_place(6, rng) for _ in range(30000)) / 30000
         self.assertAlmostEqual(ev, 0.9848, delta=0.015)
 
     def test_sim_place_4_ev(self):
         import random
+
         rng = random.Random(3)
         ev = sum(sim_place(4, rng) for _ in range(30000)) / 30000
         self.assertAlmostEqual(ev, 0.9333, delta=0.02)
 
     def test_sim_field_ev(self):
         import random
+
         rng = random.Random(5)
         ev = sum(sim_field(rng) for _ in range(50000)) / 50000
         self.assertAlmostEqual(ev, 0.9444, delta=0.02)
@@ -318,39 +421,41 @@ class ChallengesTest(unittest.TestCase):
 
     def test_generate_count_and_fields(self):
         import random
+
         random.seed(1)
-        ch = generate_challenges('2026-01-01')
-        self.assertEqual(ch['date'], '2026-01-01')
-        self.assertEqual(len(ch['items']), 3)
-        for item in ch['items']:
-            self.assertFalse(item['done'])
-            self.assertGreater(item['reward'], 0)
-            self.assertGreater(item['target'], 0)
+        ch = generate_challenges("2026-01-01")
+        self.assertEqual(ch["date"], "2026-01-01")
+        self.assertEqual(len(ch["items"]), 3)
+        for item in ch["items"]:
+            self.assertFalse(item["done"])
+            self.assertGreater(item["reward"], 0)
+            self.assertGreater(item["target"], 0)
 
     def test_pool_valid(self):
         import casino.core as core
+
         self.assertEqual(len(core.CHALLENGE_POOL), 14)
         for game, kind, target, reward in core.CHALLENGE_POOL:
             self.assertGreater(target, 0)
             self.assertGreater(reward, 0)
-            self.assertIn(kind, ('plays', 'wins', 'best', 'profit'))
+            self.assertIn(kind, ("plays", "wins", "best", "profit"))
             if game is not None:
                 self.assertIn(game, core.CHALLENGE_GAME_NAMES)
 
     def test_challenge_descriptions(self):
-        self.assertIn('Сыграйте 3', challenge_desc(('slots', 'plays', 3, 200)))
-        self.assertIn('партии', challenge_desc(('slots', 'plays', 3, 200)))
-        self.assertIn('партию', challenge_desc(('slots', 'plays', 1, 200)))
-        self.assertIn('Выиграйте 1', challenge_desc(('holdem', 'wins', 1, 500)))
-        self.assertIn('за одну партию', challenge_desc(('roulette', 'best', 200, 400)))
-        self.assertIn('за день', challenge_desc((None, 'profit', 250, 400)))
+        self.assertIn("Сыграйте 3", challenge_desc(("slots", "plays", 3, 200)))
+        self.assertIn("партии", challenge_desc(("slots", "plays", 3, 200)))
+        self.assertIn("партию", challenge_desc(("slots", "plays", 1, 200)))
+        self.assertIn("Выиграйте 1", challenge_desc(("holdem", "wins", 1, 500)))
+        self.assertIn("за одну партию", challenge_desc(("roulette", "best", 200, 400)))
+        self.assertIn("за день", challenge_desc((None, "profit", 250, 400)))
 
     def test_rus_plural(self):
-        self.assertEqual(rus_plural(1, 'партия', 'партии', 'партий'), 'партия')
-        self.assertEqual(rus_plural(2, 'партия', 'партии', 'партий'), 'партии')
-        self.assertEqual(rus_plural(5, 'партия', 'партии', 'партий'), 'партий')
-        self.assertEqual(rus_plural(11, 'партия', 'партии', 'партий'), 'партий')
-        self.assertEqual(rus_plural(21, 'партия', 'партии', 'партий'), 'партия')
+        self.assertEqual(rus_plural(1, "партия", "партии", "партий"), "партия")
+        self.assertEqual(rus_plural(2, "партия", "партии", "партий"), "партии")
+        self.assertEqual(rus_plural(5, "партия", "партии", "партий"), "партий")
+        self.assertEqual(rus_plural(11, "партия", "партии", "партий"), "партий")
+        self.assertEqual(rus_plural(21, "партия", "партии", "партий"), "партия")
 
     def test_auto_reward(self):
         """Награда выдаётся автоматически при выполнении задания."""
@@ -358,21 +463,29 @@ class ChallengesTest(unittest.TestCase):
         import tempfile
         import time
         import casino.core as core
+
         original = core.SAVE_PATH
-        core.SAVE_PATH = os.path.join(tempfile.mkdtemp(), 'save.json')
+        core.SAVE_PATH = os.path.join(tempfile.mkdtemp(), "save.json")
         try:
             p = core.Profile()
-            today = time.strftime('%Y-%m-%d')
+            today = time.strftime("%Y-%m-%d")
             p.challenges = {
-                'date': today,
-                'items': [{'game': 'slots', 'kind': 'plays', 'target': 3,
-                           'reward': 200, 'done': False}],
+                "date": today,
+                "items": [
+                    {
+                        "game": "slots",
+                        "kind": "plays",
+                        "target": 3,
+                        "reward": 200,
+                        "done": False,
+                    }
+                ],
             }
             p.balance = 1000
             for _ in range(3):
                 p.balance -= 10
-                p.record('slots', 10, 0)
-            self.assertTrue(p.challenges['items'][0]['done'])
+                p.record("slots", 10, 0)
+            self.assertTrue(p.challenges["items"][0]["done"])
             self.assertEqual(p.balance, 1000 - 30 + 200)
         finally:
             core.SAVE_PATH = original
@@ -383,22 +496,30 @@ class ChallengesTest(unittest.TestCase):
         import tempfile
         import time
         import casino.core as core
+
         original = core.SAVE_PATH
-        core.SAVE_PATH = os.path.join(tempfile.mkdtemp(), 'save.json')
+        core.SAVE_PATH = os.path.join(tempfile.mkdtemp(), "save.json")
         try:
             p = core.Profile()
             p.daily = {}
             p.sessions = {}
             p.balance = 1000
-            p.record('roulette', 50, 100)
-            day = time.strftime('%Y-%m-%d')
-            g = p.daily[day]['roulette']
-            self.assertEqual(g['plays'], 1)
-            self.assertEqual(g['wins'], 1)
-            self.assertEqual(g['best'], 50)
-            items = [{'game': 'roulette', 'kind': 'wins', 'target': 1,
-                      'reward': 300, 'done': False}]
-            p.challenges = {'date': day, 'items': items}
+            p.record("roulette", 50, 100)
+            day = time.strftime("%Y-%m-%d")
+            g = p.daily[day]["roulette"]
+            self.assertEqual(g["plays"], 1)
+            self.assertEqual(g["wins"], 1)
+            self.assertEqual(g["best"], 50)
+            items = [
+                {
+                    "game": "roulette",
+                    "kind": "wins",
+                    "target": 1,
+                    "reward": 300,
+                    "done": False,
+                }
+            ]
+            p.challenges = {"date": day, "items": items}
             self.assertTrue(p._challenge_done(items[0], day))
         finally:
             core.SAVE_PATH = original
@@ -410,6 +531,7 @@ class SimTest(unittest.TestCase):
     def test_slots_rtp(self):
         import random
         import casino.slots as sl
+
         random.seed(11)
         total_bet = total_win = 0
         for _ in range(4000):
@@ -428,5 +550,5 @@ class SimTest(unittest.TestCase):
         self.assertAlmostEqual(ev, 36 / 37)
 
 
-if __name__ == '__main__':
+if __name__ == "__main__":
     unittest.main()
