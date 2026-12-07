@@ -46,6 +46,12 @@ ACHIEVEMENTS = {
     "coin_streak": ("🪙 Серия орлов", "Серия из 5 угадываний в Coin Flip"),
     "mini_roulette_hit": ("🎯 Мини-точка", "Точное число в мини-рулетке"),
     "high_card_ace": ("🂡 Туз сверху", "Выигрыш тузом в High Card"),
+    "rps_streak": ("✊ Серия RPS", "3 победы подряд в КНБ"),
+    "shell_perfect": ("🥤 Чутьё", "3 угадывания напёрстков подряд"),
+    "bingo_line": ("🎱 Бинго!", "Собрать линию в бинго"),
+    "darts_bull": ("🎯 В яблочко", "Попадание в буллсай в дартсе"),
+    "lottery_jackpot": ("🍀 Джекпот лотереи", "6 совпадений в лотерее 6/49"),
+    "ladder_top": ("🪜 Верх лестницы", "Дойти до x20 в Лестнице"),
 }
 
 CHALLENGE_POOL = [
@@ -102,6 +108,18 @@ CHALLENGE_POOL = [
     ("mini_roulette", "wins", 1, 300),
     ("high_card", "plays", 3, 200),
     ("high_card", "wins", 2, 250),
+    ("rps", "plays", 3, 200),
+    ("rps", "wins", 2, 250),
+    ("shell_game", "plays", 3, 200),
+    ("shell_game", "wins", 2, 250),
+    ("bingo", "plays", 2, 250),
+    ("bingo", "wins", 1, 350),
+    ("darts", "plays", 3, 200),
+    ("darts", "best", 300, 450),
+    ("lottery", "plays", 2, 200),
+    ("lottery", "best", 500, 600),
+    ("ladder", "plays", 2, 250),
+    ("ladder", "best", 400, 500),
     (None, "profit", 250, 400),
 ]
 
@@ -132,6 +150,12 @@ CHALLENGE_GAME_NAMES = {
     "coin_flip": "в КОИН-ФЛИПЕ",
     "mini_roulette": "в МИНИ-РУЛЕТКЕ",
     "high_card": "в ВЫСШЕЙ КАРТЕ",
+    "rps": "в КАМЕНЬ-НОЖНИЦЫ-БУМАГА",
+    "shell_game": "в НАПЁРСТКАХ",
+    "bingo": "в БИНГО",
+    "darts": "в ДАРТСЕ",
+    "lottery": "в ЛОТЕРЕЕ",
+    "ladder": "в ЛЕСТНИЦЕ",
 }
 
 ANSI_RE = re.compile(r"\x1b\[[0-9;]*m")

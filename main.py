@@ -34,6 +34,13 @@ from casino.coin_flip import play_coin_flip
 from casino.mini_roulette import play_mini_roulette
 from casino.high_card import play_high_card
 
+from casino.rps import play_rps
+from casino.shell_game import play_shell_game
+from casino.bingo import play_bingo
+from casino.darts import play_darts
+from casino.lottery import play_lottery
+from casino.ladder import play_ladder
+
 BANNER = [
     ' ██████╗ █████╗ ███████╗██╗███╗   ██╗ ██████╗ ',
     '██╔════╝██╔══██╗██╔════╝██║████╗  ██║██╔═══██╗',
@@ -70,6 +77,12 @@ GAME_NAMES = {
     'coin_flip': 'Коин-флип',
     'mini_roulette': 'Мини-рулетка',
     'high_card': 'Высшая карта',
+    'rps': 'КНБ',
+    'shell_game': 'Напёрстки',
+    'bingo': 'Бинго',
+    'darts': 'Дартс',
+    'lottery': 'Лотерея 6/49',
+    'ladder': 'Лестница',
 }
 
 SPARK = '▁▂▃▄▅▆▇█'
@@ -354,6 +367,12 @@ def show_rules():
             ('🪙 Коин-флип', 'Орёл/решка серией, множитель растёт, можно забрать.'),
             ('🎯 Мини-рулетка', 'Рулетка 0-12: число 11:1, цвет/чётность 1:1.'),
             ('🂡 Высшая карта', 'Карта выше дилера — победа, ничья — война или возврат.'),
+            ('✊ КНБ', 'Камень-ножницы-бумага против дилера, бонус за серию.'),
+            ('🥤 Напёрстки', 'Угадай стакан с шариком (2:1).'),
+            ('🎱 Бинго', 'Билет 3x3, розыгрыш 15 номеров, выплаты за линии.'),
+            ('🎯 Дартс', 'Бросок в мишень: от мимо до буллсая x50.'),
+            ('🍀 Лотерея 6/49', 'Выбери 6 номеров, тираж 6/49.'),
+            ('🪜 Лестница', 'Поднимайся по множителям или забирай выигрыш.'),
         ]
         for name, text in lines:
             print(c(f'• {name}', 'BLUE'))
@@ -368,7 +387,7 @@ def main_menu(profile):
     clear_screen()
     for line in box(BANNER, 'PURPLE'):
         print(line)
-    print(c('   🎰 25 игр • рулетка, покер, кости, карты, скачки и лотереи', 'GRAY'))
+    print(c('   🎰 31 игра • рулетка, покер, кости, карты, скачки и лотереи', 'GRAY'))
     print()
     items = profile.challenges.get('items') or []
     done = sum(1 for i in items if i.get('done'))
@@ -388,7 +407,12 @@ def main_menu(profile):
         '10) ⚔️  Казино Война   23) 🪙 Коин-флип',
         '11) 📈 Хай-Лоу         24) 🎯 Мини-рулетка',
         '12) 🃏 3-карточный     25) 🂡 Высшая карта',
-        '13) 🐕 Ред Дог',
+        '13) 🐕 Ред Дог        26) ✊ КНБ',
+        '                        27) 🥤 Напёрстки',
+        '                        28) 🎱 Бинго',
+        '                        29) 🎯 Дартс',
+        '                        30) 🍀 Лотерея 6/49',
+        '                        31) 🪜 Лестница',
         '',
         ' S) 📊 Статистика      D) 💵 Депозит +1000',
         ' C) 💼 Касса           O) ⚙️  Настройки',
@@ -458,6 +482,18 @@ def run(profile):
             play_mini_roulette(profile)
         elif choice == '25':
             play_high_card(profile)
+        elif choice == '26':
+            play_rps(profile)
+        elif choice == '27':
+            play_shell_game(profile)
+        elif choice == '28':
+            play_bingo(profile)
+        elif choice == '29':
+            play_darts(profile)
+        elif choice == '30':
+            play_lottery(profile)
+        elif choice == '31':
+            play_ladder(profile)
         elif choice in ('s', 'ы', 'stat'):
             show_stats(profile)
         elif choice in ('c', 'с', 'cashier'):

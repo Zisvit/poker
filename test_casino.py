@@ -57,6 +57,12 @@ from casino.spin_win import spin_wheel, WHEELS
 from casino.coin_flip import flip as coin_flip_once, series_multiplier
 from casino.mini_roulette import spin as mini_spin, color_of as mini_color, payout_number, payout_color, payout_parity
 from casino.high_card import compare as hc_compare, Card as HCCard
+from casino.rps import play_round as rps_round
+from casino.shell_game import shuffle_ball
+from casino.bingo import make_ticket, check_bingo, payout_mult as bingo_payout
+from casino.darts import throw_dart
+from casino.lottery import draw as lottery_draw, count_hits as lottery_hits, parse_picks as lottery_parse
+from casino.ladder import try_step, STEPS as LADDER_STEPS
 from casino.core import challenge_desc, generate_challenges, rus_plural
 
 
@@ -897,6 +903,48 @@ class HighCardTest(unittest.TestCase):
         self.assertEqual(hc_compare(HCCard('A','♠'), HCCard('K','♥')), 1)
         self.assertEqual(hc_compare(HCCard('2','♠'), HCCard('3','♥')), -1)
         self.assertEqual(hc_compare(HCCard('Q','♠'), HCCard('Q','♥')), 0)
+
+class RPSTest(unittest.TestCase):
+    def test_round(self):
+        self.assertEqual(rps_round('rock','scissors'), 1)
+        self.assertEqual(rps_round('rock','paper'), -1)
+        self.assertEqual(rps_round('rock','rock'), 0)
+
+class ShellGameTest(unittest.TestCase):
+    def test_shuffle(self):
+        self.assertIn(shuffle_ball(3), (0,1,2))
+
+class BingoTest(unittest.TestCase):
+    def test_ticket_and_lines(self):
+        t = make_ticket()
+        self.assertEqual(len(t), 3)
+        nums = [n for row in t for n in row]
+        self.assertEqual(len(set(nums)), 9)
+        drawn = [n for row in t for n in row]  # all
+        self.assertGreaterEqual(check_bingo(t, drawn), 2)
+        self.assertEqual(bingo_payout(0), 0)
+        self.assertEqual(bingo_payout(1), 2)
+
+class DartsTest(unittest.TestCase):
+    def test_throw(self):
+        name, mult = throw_dart()
+        self.assertIn(name, {'bullseye','outer_bull','triple','double','single','miss'})
+        self.assertIn(mult, {50,10,5,3,1,0})
+
+class LotteryTest(unittest.TestCase):
+    def test_draw_and_parse(self):
+        d = lottery_draw()
+        self.assertEqual(len(d), 6)
+        self.assertEqual(len(set(d)), 6)
+        self.assertTrue(all(1<=n<=49 for n in d))
+        self.assertEqual(lottery_hits([1,2,3,4,5,6],[1,2,3,7,8,9]), 3)
+        self.assertEqual(lottery_parse('1 2 3 4 5 6'), [1,2,3,4,5,6])
+        self.assertIsNone(lottery_parse('1 2 3'))
+
+class LadderTest(unittest.TestCase):
+    def test_steps(self):
+        self.assertEqual(len(LADDER_STEPS), 8)
+        self.assertIsInstance(try_step(0), bool)
 
 if __name__ == "__main__":
     unittest.main()
