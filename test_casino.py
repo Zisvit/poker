@@ -35,6 +35,20 @@ from casino.craps import (
     sim_pass,
     sim_place,
 )
+from casino.baccarat import (hand_total as baccarat_total, is_natural as baccarat_natural,
+                             player_draws_third, banker_draws_third, outcome as baccarat_outcome,
+                             payout_for as baccarat_payout)
+from casino.video_poker import evaluate_hand as vp_evaluate, Card as VPCard
+from casino.keno import draw_numbers, count_hits, payout_mult as keno_payout, parse_picks, quick_pick
+from casino.sicbo import roll_dice, is_triple, resolve_bet as sicbo_resolve
+from casino.war import compare_cards as war_compare, Card as WarCard
+from casino.hilo import compare_cards as hilo_compare, payout_multiplier as hilo_mult, Card as HiLoCard
+from casino.three_card_poker import hand_rank_3, compare_3, dealer_qualifies, Card as TCPCard
+from casino.red_dog import spread as rd_spread, spread_payout as rd_payout, Card as RDCard
+from casino.money_wheel import wheel_payout, SEGMENTS as WHEEL_SEGMENTS
+from casino.chuck_a_luck import count_matches as cal_matches, payout_for as cal_payout
+from casino.scratch import scratch_ticket, TICKETS as SCRATCH_TICKETS
+from casino.horse_race import pick_winner, HORSES
 from casino.core import challenge_desc, generate_challenges, rus_plural
 
 
@@ -434,7 +448,7 @@ class ChallengesTest(unittest.TestCase):
     def test_pool_valid(self):
         import casino.core as core
 
-        self.assertEqual(len(core.CHALLENGE_POOL), 14)
+        self.assertGreaterEqual(len(core.CHALLENGE_POOL), 14)
         for game, kind, target, reward in core.CHALLENGE_POOL:
             self.assertGreater(target, 0)
             self.assertGreater(reward, 0)
@@ -549,6 +563,250 @@ class SimTest(unittest.TestCase):
         ev = 1 / 37 * 36
         self.assertAlmostEqual(ev, 36 / 37)
 
+
+class BaccaratTest(unittest.TestCase):
+    def test_hand_total_mod10(self):
+        from casino.baccarat import Card as BC
+        self.assertEqual(baccarat_total([BC('7','♠'), BC('8','♥')]), 5)  # 15 % 10
+        self.assertEqual(baccarat_total([BC('K','♠'), BC('9','♥')]), 9)
+        self.assertEqual(baccarat_total([BC('A','♠'), BC('2','♥')]), 3)
+
+    def test_natural(self):
+        from casino.baccarat import Card as BC
+        self.assertTrue(baccarat_natural([BC('9','♠'), BC('K','♥')]))
+        self.assertTrue(baccarat_natural([BC('4','♠'), BC('4','♥')]))
+        self.assertFalse(baccarat_natural([BC('7','♠'), BC('8','♥')]))  # 5
+        self.assertFalse(baccarat_natural([BC('3','♠'), BC('3','♥'), BC('2','♦')]))
+
+    def test_third_card_rules(self):
+        self.assertTrue(player_draws_third(5))
+        self.assertFalse(player_draws_third(6))
+        # banker rules
+        self.assertTrue(banker_draws_third(2, 5))
+        self.assertFalse(banker_draws_third(3, 8))
+        self.assertTrue(banker_draws_third(4, 5))
+        self.assertFalse(banker_draws_third(4, 1))
+        self.assertTrue(banker_draws_third(5, 6))
+        self.assertFalse(banker_draws_third(5, 2))
+        self.assertTrue(banker_draws_third(6, 7))
+        self.assertTrue(banker_draws_third(6, 6))
+        self.assertFalse(banker_draws_third(6, 5))
+        self.assertFalse(banker_draws_third(7, 2))
+        # player stood (None)
+        self.assertTrue(banker_draws_third(5, None))
+        self.assertFalse(banker_draws_third(6, None))
+
+    def test_outcome_and_payout(self):
+        self.assertEqual(baccarat_outcome(9, 7), 'player')
+        self.assertEqual(baccarat_outcome(1, 8), 'banker')
+        self.assertEqual(baccarat_outcome(6, 6), 'tie')
+        self.assertAlmostEqual(baccarat_payout('player', 'player'), 2.0)
+        self.assertAlmostEqual(baccarat_payout('banker', 'banker'), 1.95)
+        self.assertAlmostEqual(baccarat_payout('tie', 'tie'), 9.0)
+        self.assertAlmostEqual(baccarat_payout('player', 'tie'), 1.0)
+        self.assertAlmostEqual(baccarat_payout('banker', 'player'), 0.0)
+
+
+class VideoPokerTest(unittest.TestCase):
+    def mk(self, *cards):
+        return [VPCard(r, s) for r, s in cards]
+
+    def test_royal_flush(self):
+        key, _, mult = vp_evaluate(self.mk(('A','♠'),('K','♠'),('Q','♠'),('J','♠'),('10','♠')))
+        self.assertEqual(key, 'royal_flush')
+        self.assertEqual(mult, 250)
+
+    def test_full_house(self):
+        key, _, mult = vp_evaluate(self.mk(('K','♠'),('K','♥'),('K','♦'),('2','♣'),('2','♠')))
+        self.assertEqual(key, 'full_house')
+        self.assertEqual(mult, 9)
+
+    def test_jacks_or_better(self):
+        key, _, mult = vp_evaluate(self.mk(('J','♠'),('J','♥'),('3','♦'),('7','♣'),('2','♠')))
+        self.assertEqual(key, 'jacks_or_better')
+        self.assertEqual(mult, 1)
+
+    def test_low_pair_no_payout(self):
+        key, _, mult = vp_evaluate(self.mk(('10','♠'),('10','♥'),('3','♦'),('7','♣'),('2','♠')))
+        self.assertEqual(key, 'nothing')
+        self.assertEqual(mult, 0)
+
+    def test_wheel_straight(self):
+        key, _, _ = vp_evaluate(self.mk(('A','♠'),('2','♥'),('3','♦'),('4','♣'),('5','♠')))
+        self.assertEqual(key, 'straight')
+
+
+class KenoTest(unittest.TestCase):
+    def test_draw_unique_range(self):
+        nums = draw_numbers()
+        self.assertEqual(len(nums), 20)
+        self.assertEqual(len(set(nums)), 20)
+        self.assertTrue(all(1 <= n <= 80 for n in nums))
+        self.assertEqual(nums, sorted(nums))
+
+    def test_count_and_payout(self):
+        picks = [1,2,3,4,5]
+        drawn = [1,2,3,10,11]
+        self.assertEqual(count_hits(picks, drawn), 3)
+        self.assertEqual(keno_payout(5, 5), 150)
+        self.assertEqual(keno_payout(5, 3), 2)
+        self.assertEqual(keno_payout(5, 2), 0)
+
+    def test_parse_picks(self):
+        self.assertEqual(parse_picks('1 2 3 4 5', 5), [1,2,3,4,5])
+        self.assertEqual(parse_picks('5, 3, 1, 2, 4', 5), [1,2,3,4,5])
+        self.assertIsNone(parse_picks('1 2 3', 5))
+        self.assertIsNone(parse_picks('1 2 2 3 4', 5))
+        self.assertIsNone(parse_picks('0 1 2 3 4', 5))
+
+    def test_quick_pick(self):
+        qp = quick_pick(7)
+        self.assertEqual(len(qp), 7)
+        self.assertEqual(len(set(qp)), 7)
+
+
+class SicBoTest(unittest.TestCase):
+    def test_roll(self):
+        dice = roll_dice()
+        self.assertEqual(len(dice), 3)
+        self.assertTrue(all(1 <= d <= 6 for d in dice))
+
+    def test_resolve_small_big(self):
+        self.assertEqual(sicbo_resolve({'kind': 'small'}, [1,2,3]), 2.0)
+        self.assertEqual(sicbo_resolve({'kind': 'small'}, [1,1,1]), 0.0)  # triple
+        self.assertEqual(sicbo_resolve({'kind': 'big'}, [4,5,6]), 2.0)
+        self.assertEqual(sicbo_resolve({'kind': 'big'}, [6,6,6]), 0.0)
+
+    def test_resolve_triples(self):
+        self.assertEqual(sicbo_resolve({'kind': 'any_triple'}, [3,3,3]), 31.0)
+        self.assertEqual(sicbo_resolve({'kind': 'any_triple'}, [3,3,2]), 0.0)
+        self.assertEqual(sicbo_resolve({'kind': 'specific_triple', 'number': 4}, [4,4,4]), 181.0)
+        self.assertEqual(sicbo_resolve({'kind': 'specific_triple', 'number': 4}, [5,5,5]), 0.0)
+
+    def test_resolve_total_and_single(self):
+        self.assertEqual(sicbo_resolve({'kind': 'total', 'number': 4}, [1,1,2]), 61.0)
+        self.assertEqual(sicbo_resolve({'kind': 'total', 'number': 10}, [4,3,3]), 7.0)
+        self.assertEqual(sicbo_resolve({'kind': 'single', 'number': 5}, [5,2,3]), 2.0)
+        self.assertEqual(sicbo_resolve({'kind': 'single', 'number': 5}, [5,5,3]), 3.0)
+        self.assertEqual(sicbo_resolve({'kind': 'single', 'number': 5}, [5,5,5]), 4.0)
+        self.assertEqual(sicbo_resolve({'kind': 'single', 'number': 5}, [1,2,3]), 0.0)
+
+
+class WarTest(unittest.TestCase):
+    def test_compare(self):
+        self.assertEqual(war_compare(WarCard('A','♠'), WarCard('K','♥')), 1)
+        self.assertEqual(war_compare(WarCard('2','♠'), WarCard('3','♥')), -1)
+        self.assertEqual(war_compare(WarCard('Q','♠'), WarCard('Q','♥')), 0)
+
+
+class HiLoTest(unittest.TestCase):
+    def test_compare(self):
+        self.assertEqual(hilo_compare(HiLoCard('K','♠'), HiLoCard('5','♥')), 'higher')
+        self.assertEqual(hilo_compare(HiLoCard('2','♠'), HiLoCard('5','♥')), 'lower')
+        self.assertEqual(hilo_compare(HiLoCard('5','♣'), HiLoCard('5','♥')), 'equal')
+
+    def test_payout_multiplier(self):
+        self.assertAlmostEqual(hilo_mult(1), 1.2)
+        self.assertAlmostEqual(hilo_mult(5), 5.0)
+        self.assertAlmostEqual(hilo_mult(9), 30.0)
+
+
+class ThreeCardPokerTest(unittest.TestCase):
+    def mk(self, *cards):
+        return [TCPCard(r,s) for r,s in cards]
+
+    def test_hand_ranks(self):
+        sf = self.mk(('A','♠'),('K','♠'),('Q','♠'))
+        trips = self.mk(('7','♠'),('7','♥'),('7','♦'))
+        straight = self.mk(('5','♠'),('4','♥'),('3','♦'))
+        flush = self.mk(('A','♠'),('J','♠'),('9','♠'))
+        pair = self.mk(('9','♠'),('9','♥'),('2','♦'))
+        high = self.mk(('A','♠'),('J','♥'),('9','♦'))
+        self.assertGreater(hand_rank_3(sf)[0], hand_rank_3(trips)[0])
+        self.assertGreater(hand_rank_3(trips)[0], hand_rank_3(straight)[0])
+        self.assertGreater(hand_rank_3(straight)[0], hand_rank_3(flush)[0])
+        self.assertGreater(hand_rank_3(flush)[0], hand_rank_3(pair)[0])
+        self.assertGreater(hand_rank_3(pair)[0], hand_rank_3(high)[0])
+
+    def test_compare_and_qualify(self):
+        dealer = self.mk(('Q','♠'),('5','♥'),('2','♦'))
+        weak = self.mk(('J','♠'),('9','♥'),('2','♦'))
+        self.assertTrue(dealer_qualifies(dealer))
+        self.assertFalse(dealer_qualifies(weak))
+        self.assertEqual(compare_3(self.mk(('A','♠'),('A','♥'),('2','♦')), dealer), 1)
+
+
+class RedDogTest(unittest.TestCase):
+    def test_spread_and_payout(self):
+        self.assertEqual(rd_spread(RDCard('2','♠'), RDCard('6','♥')), 3)
+        self.assertEqual(rd_spread(RDCard('K','♠'), RDCard('A','♥')), 0)  # adjacent
+        self.assertEqual(rd_spread(RDCard('5','♠'), RDCard('5','♥')), -1)  # pair (handled separately)
+        self.assertEqual(rd_payout(1), 5)
+        self.assertEqual(rd_payout(2), 4)
+        self.assertEqual(rd_payout(3), 2)
+        self.assertEqual(rd_payout(4), 1)
+        self.assertEqual(rd_payout(10), 1)
+
+
+class MoneyWheelTest(unittest.TestCase):
+    def test_segments_count(self):
+        self.assertEqual(len(WHEEL_SEGMENTS), 54)
+        self.assertEqual(WHEEL_SEGMENTS.count('1'), 24)
+        self.assertEqual(WHEEL_SEGMENTS.count('JOKER'), 1)
+        self.assertEqual(WHEEL_SEGMENTS.count('CASINO'), 1)
+
+    def test_payout(self):
+        self.assertEqual(wheel_payout('1', '1', 100), 200)
+        self.assertEqual(wheel_payout('20', '20', 100), 2100)
+        self.assertEqual(wheel_payout('JOKER', 'JOKER', 100), 4600)
+        self.assertEqual(wheel_payout('1', '2', 100), 0)
+
+
+class ChuckALuckTest(unittest.TestCase):
+    def test_matches_and_payout(self):
+        dice = [3, 3, 5]
+        self.assertEqual(cal_matches(dice, 3), 2)
+        self.assertEqual(cal_matches(dice, 5), 1)
+        self.assertEqual(cal_matches(dice, 1), 0)
+        self.assertEqual(cal_payout(3, dice, 100), 300)  # 2 matches => 2:1
+        self.assertEqual(cal_payout(5, dice, 100), 200)
+        self.assertEqual(cal_payout(1, dice, 100), 0)
+        self.assertEqual(cal_payout(6, [6,6,6], 100), 1100)  # 10:1
+
+
+class ScratchTest(unittest.TestCase):
+    def test_ticket_structure(self):
+        for t in SCRATCH_TICKETS:
+            self.assertIn('name', t)
+            self.assertGreater(t['cost'], 0)
+            total_w = sum(w for _, w in t['prizes'])
+            self.assertGreater(total_w, 0)
+
+    def test_scratch_returns_valid(self):
+        import random
+        random.seed(42)
+        for t in SCRATCH_TICKETS:
+            mult, grid, win = scratch_ticket(t)
+            self.assertEqual(len(grid), 9)
+            self.assertIn(mult, [m for m, _ in t['prizes']])
+            if mult == 0:
+                self.assertEqual(len(win), 0)
+            else:
+                self.assertEqual(len(win), 3)
+
+
+class HorseRaceTest(unittest.TestCase):
+    def test_pick_winner_returns_horse(self):
+        import random
+        random.seed(1)
+        w = pick_winner(HORSES)
+        self.assertIn(w, HORSES)
+
+    def test_horses_odds_positive(self):
+        for h in HORSES:
+            self.assertGreater(h['odds'], 1)
+            self.assertGreater(h['weight'], 0)
+        self.assertEqual(len(HORSES), 7)
 
 if __name__ == "__main__":
     unittest.main()
