@@ -52,6 +52,12 @@ ACHIEVEMENTS = {
     "darts_bull": ("🎯 В яблочко", "Попадание в буллсай в дартсе"),
     "lottery_jackpot": ("🍀 Джекпот лотереи", "6 совпадений в лотерее 6/49"),
     "ladder_top": ("🪜 Верх лестницы", "Дойти до x20 в Лестнице"),
+    "dt_tie": ("🐉 Тигр и Дракон", "Выиграть на ничьей в Dragon Tiger"),
+    "plinko_max": ("🔻 Плинко!", "Попасть в крайний слот Плинко"),
+    "mines_clean": ("💣 Сапёр", "Открыть 5 клеток без мин"),
+    "crash_moon": ("🚀 На луну", "Забрать в Crash на x10+"),
+    "limbo_hit": ("🎯 Лимбо", "Попасть в цель x10+ в Limbo"),
+    "dice_sum12": ("🎲 Дюжина", "Угадать сумму 12"),
 }
 
 CHALLENGE_POOL = [
@@ -120,6 +126,12 @@ CHALLENGE_POOL = [
     ("lottery", "best", 500, 600),
     ("ladder", "plays", 2, 250),
     ("ladder", "best", 400, 500),
+    ("dragon_tiger", "plays", 3, 200),
+    ("plinko", "plays", 3, 200),
+    ("mines", "wins", 2, 300),
+    ("crash", "best", 500, 500),
+    ("limbo", "plays", 3, 200),
+    ("dice_sum", "plays", 3, 200),
     (None, "profit", 250, 400),
 ]
 
@@ -156,6 +168,12 @@ CHALLENGE_GAME_NAMES = {
     "darts": "в ДАРТСЕ",
     "lottery": "в ЛОТЕРЕЕ",
     "ladder": "в ЛЕСТНИЦЕ",
+    "dragon_tiger": "в ДРАКОН ПРОТИВ ТИГРА",
+    "plinko": "в ПЛИНКО",
+    "mines": "в МИНАХ",
+    "crash": "в КРАШЕ",
+    "limbo": "в ЛИМБО",
+    "dice_sum": "в СУММЕ КОСТЕЙ",
 }
 
 ANSI_RE = re.compile(r"\x1b\[[0-9;]*m")

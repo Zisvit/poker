@@ -63,6 +63,12 @@ from casino.bingo import make_ticket, check_bingo, payout_mult as bingo_payout
 from casino.darts import throw_dart
 from casino.lottery import draw as lottery_draw, count_hits as lottery_hits, parse_picks as lottery_parse
 from casino.ladder import try_step, STEPS as LADDER_STEPS
+from casino.dragon_tiger import winner as dt_winner
+from casino.plinko import drop_ball, payout_mult as plinko_mult, MULTS as PLINKO_MULTS
+from casino.mines import make_field, multiplier as mines_mult
+from casino.crash import crash_point
+from casino.limbo import roll_result as limbo_roll
+from casino.dice_sum import roll as dice_sum_roll, PAYOUTS as DICE_SUM_PAYOUTS
 from casino.core import challenge_desc, generate_challenges, rus_plural
 
 
@@ -945,6 +951,39 @@ class LadderTest(unittest.TestCase):
     def test_steps(self):
         self.assertEqual(len(LADDER_STEPS), 8)
         self.assertIsInstance(try_step(0), bool)
+
+class DragonTigerTest(unittest.TestCase):
+    def test_winner(self):
+        self.assertEqual(dt_winner('A♠','K♥'), 'dragon')
+        self.assertEqual(dt_winner('2♠','K♥'), 'tiger')
+        self.assertEqual(dt_winner('Q♠','Q♥'), 'tie')
+
+class PlinkoTest(unittest.TestCase):
+    def test_drop(self):
+        s = drop_ball()
+        self.assertTrue(0 <= s <= 8)
+        self.assertIn(plinko_mult(0), PLINKO_MULTS)
+        self.assertEqual(plinko_mult(99), 0)
+
+class MinesTest(unittest.TestCase):
+    def test_field_and_mult(self):
+        f = make_field(3, 25)
+        self.assertEqual(len(f), 3)
+        self.assertTrue(mines_mult(1,3) > 1.0)
+        self.assertTrue(mines_mult(2,3) > mines_mult(1,3))
+
+class CrashLimboTest(unittest.TestCase):
+    def test_points(self):
+        self.assertGreaterEqual(crash_point(), 1.0)
+        self.assertGreaterEqual(limbo_roll(), 1.0)
+
+class DiceSumTest(unittest.TestCase):
+    def test_roll(self):
+        d1,d2 = dice_sum_roll()
+        self.assertTrue(1 <= d1 <= 6)
+        self.assertTrue(1 <= d2 <= 6)
+        self.assertEqual(DICE_SUM_PAYOUTS[2], 30)
+        self.assertEqual(DICE_SUM_PAYOUTS[7], 5)
 
 if __name__ == "__main__":
     unittest.main()

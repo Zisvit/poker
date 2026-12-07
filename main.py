@@ -41,6 +41,13 @@ from casino.darts import play_darts
 from casino.lottery import play_lottery
 from casino.ladder import play_ladder
 
+from casino.dragon_tiger import play_dragon_tiger
+from casino.plinko import play_plinko
+from casino.mines import play_mines
+from casino.crash import play_crash
+from casino.limbo import play_limbo
+from casino.dice_sum import play_dice_sum
+
 BANNER = [
     ' ██████╗ █████╗ ███████╗██╗███╗   ██╗ ██████╗ ',
     '██╔════╝██╔══██╗██╔════╝██║████╗  ██║██╔═══██╗',
@@ -83,6 +90,12 @@ GAME_NAMES = {
     'darts': 'Дартс',
     'lottery': 'Лотерея 6/49',
     'ladder': 'Лестница',
+    'dragon_tiger': 'Dragon Tiger',
+    'plinko': 'Плинко',
+    'mines': 'Мины',
+    'crash': 'Краш',
+    'limbo': 'Лимбо',
+    'dice_sum': 'Сумма костей',
 }
 
 SPARK = '▁▂▃▄▅▆▇█'
@@ -373,6 +386,12 @@ def show_rules():
             ('🎯 Дартс', 'Бросок в мишень: от мимо до буллсая x50.'),
             ('🍀 Лотерея 6/49', 'Выбери 6 номеров, тираж 6/49.'),
             ('🪜 Лестница', 'Поднимайся по множителям или забирай выигрыш.'),
+            ('🐉 Dragon Tiger', 'Две карты: ставка на Дракона, Тигра или ничью.'),
+            ('🔻 Плинко', 'Шарик падает в слот с множителем.'),
+            ('💣 Мины', 'Открывай клетки 5x5, избегай мин, забирай вовремя.'),
+            ('🚀 Краш', 'Забери множитель до обвала.'),
+            ('🎯 Лимбо', 'Целевой множитель: результат выше цели — победа.'),
+            ('🎲 Сумма костей', 'Угадай сумму 2 кубиков по таблице выплат.'),
         ]
         for name, text in lines:
             print(c(f'• {name}', 'BLUE'))
@@ -387,7 +406,7 @@ def main_menu(profile):
     clear_screen()
     for line in box(BANNER, 'PURPLE'):
         print(line)
-    print(c('   🎰 31 игра • рулетка, покер, кости, карты, скачки и лотереи', 'GRAY'))
+    print(c('   🎰 37 игр • рулетка, покер, кости, карты, краш и мины', 'GRAY'))
     print()
     items = profile.challenges.get('items') or []
     done = sum(1 for i in items if i.get('done'))
@@ -413,6 +432,12 @@ def main_menu(profile):
         '                        29) 🎯 Дартс',
         '                        30) 🍀 Лотерея 6/49',
         '                        31) 🪜 Лестница',
+        '                        32) 🐉 Dragon Tiger',
+        '                        33) 🔻 Плинко',
+        '                        34) 💣 Мины',
+        '                        35) 🚀 Краш',
+        '                        36) 🎯 Лимбо',
+        '                        37) 🎲 Сумма костей',
         '',
         ' S) 📊 Статистика      D) 💵 Депозит +1000',
         ' C) 💼 Касса           O) ⚙️  Настройки',
@@ -494,6 +519,18 @@ def run(profile):
             play_lottery(profile)
         elif choice == '31':
             play_ladder(profile)
+        elif choice == '32':
+            play_dragon_tiger(profile)
+        elif choice == '33':
+            play_plinko(profile)
+        elif choice == '34':
+            play_mines(profile)
+        elif choice == '35':
+            play_crash(profile)
+        elif choice == '36':
+            play_limbo(profile)
+        elif choice == '37':
+            play_dice_sum(profile)
         elif choice in ('s', 'ы', 'stat'):
             show_stats(profile)
         elif choice in ('c', 'с', 'cashier'):
