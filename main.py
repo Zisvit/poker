@@ -25,6 +25,14 @@ from casino.money_wheel import play_money_wheel
 from casino.chuck_a_luck import play_chuck_a_luck
 from casino.scratch import play_scratch
 from casino.horse_race import play_horse_race
+from casino.over_under_7 import play_over_under_7
+from casino.crown_anchor import play_crown_anchor
+from casino.dice_poker import play_dice_poker
+from casino.dice_duel import play_dice_duel
+from casino.spin_win import play_spin_win
+from casino.coin_flip import play_coin_flip
+from casino.mini_roulette import play_mini_roulette
+from casino.high_card import play_high_card
 
 BANNER = [
     ' ██████╗ █████╗ ███████╗██╗███╗   ██╗ ██████╗ ',
@@ -54,6 +62,14 @@ GAME_NAMES = {
     'chuck_a_luck': 'Чак-а-лак',
     'scratch': 'Скретч-карты',
     'horse_race': 'Скачки',
+    'over_under_7': 'Больше/Меньше 7',
+    'crown_anchor': 'Коронка и Якорь',
+    'dice_poker': 'Покер на костях',
+    'dice_duel': 'Дуэль костей',
+    'spin_win': 'Spin & Win',
+    'coin_flip': 'Коин-флип',
+    'mini_roulette': 'Мини-рулетка',
+    'high_card': 'Высшая карта',
 }
 
 SPARK = '▁▂▃▄▅▆▇█'
@@ -330,6 +346,14 @@ def show_rules():
             ('🎲 Чак-а-лак', 'Ставка на число 1-6, 3 кости. 1/2/3 совпадения = 1:1/2:1/10:1.'),
             ('🎫 Скретч-карты', 'Мгновенная лотерея: открой билет и найди 3 одинаковых символа.'),
             ('🏇 Скачки', 'Ставка на лошадь с фиксированным коэффициентом, симуляция забега.'),
+            ('🎲 Больше/Меньше 7', 'Две кости: сумма <7, =7 (4:1) или >7.'),
+            ('⚓ Коронка и Якорь', '3 кости с символами, ставка на символ: 1/2/3 совпадения.'),
+            ('🎲 Покер на костях', '5 костей, 2 переброса, комбинации с выплатами как в покере.'),
+            ('🤺 Дуэль костей', '2 кости против дилера. Дубль бьёт обычную сумму.'),
+            ('🌀 Spin & Win', 'Колесо множителей с выбором риска (safe/medium/risky).'),
+            ('🪙 Коин-флип', 'Орёл/решка серией, множитель растёт, можно забрать.'),
+            ('🎯 Мини-рулетка', 'Рулетка 0-12: число 11:1, цвет/чётность 1:1.'),
+            ('🂡 Высшая карта', 'Карта выше дилера — победа, ничья — война или возврат.'),
         ]
         for name, text in lines:
             print(c(f'• {name}', 'BLUE'))
@@ -344,7 +368,7 @@ def main_menu(profile):
     clear_screen()
     for line in box(BANNER, 'PURPLE'):
         print(line)
-    print(c('   🎰 17 игр • рулетка, покер, кости, карты, скачки и лотереи', 'GRAY'))
+    print(c('   🎰 25 игр • рулетка, покер, кости, карты, скачки и лотереи', 'GRAY'))
     print()
     items = profile.challenges.get('items') or []
     done = sum(1 for i in items if i.get('done'))
@@ -352,15 +376,19 @@ def main_menu(profile):
     print(c(f'💰 Баланс: {money(profile.balance)}   🏆 Рекорд: {money(profile.biggest)}   🎯 Задания: {challenges_line}', 'GREEN'))
     print()
     menu_lines = [
-        ' 1) 🎰 Слоты           10) ⚔️  Казино Война',
-        ' 2) 🎡 Рулетка         11) 📈 Хай-Лоу',
-        ' 3) 🎲 Крэпс           12) 🃏 3-карточный покер',
-        ' 4) 🃏 Блэкджек        13) 🐕 Ред Дог',
-        ' 5) ♠  Холдем          14) 🎡 Колесо фортуны',
-        ' 6) 🎴 Баккара         15) 🎲 Чак-а-лак',
-        ' 7) 🃏 Видео-покер     16) 🎫 Скретч-карты',
-        ' 8) 🔢 Кено            17) 🏇 Скачки',
-        ' 9) 🎲 Сик Бо',
+        ' 1) 🎰 Слоты           14) 🎡 Колесо фортуны',
+        ' 2) 🎡 Рулетка         15) 🎲 Чак-а-лак',
+        ' 3) 🎲 Крэпс           16) 🎫 Скретч-карты',
+        ' 4) 🃏 Блэкджек        17) 🏇 Скачки',
+        ' 5) ♠  Холдем          18) 🎲 Больше/Меньше 7',
+        ' 6) 🎴 Баккара         19) ⚓ Коронка и Якорь',
+        ' 7) 🃏 Видео-покер     20) 🎲 Покер на костях',
+        ' 8) 🔢 Кено            21) 🤺 Дуэль костей',
+        ' 9) 🎲 Сик Бо          22) 🌀 Spin & Win',
+        '10) ⚔️  Казино Война   23) 🪙 Коин-флип',
+        '11) 📈 Хай-Лоу         24) 🎯 Мини-рулетка',
+        '12) 🃏 3-карточный     25) 🂡 Высшая карта',
+        '13) 🐕 Ред Дог',
         '',
         ' S) 📊 Статистика      D) 💵 Депозит +1000',
         ' C) 💼 Касса           O) ⚙️  Настройки',
@@ -414,6 +442,22 @@ def run(profile):
             play_scratch(profile)
         elif choice == '17':
             play_horse_race(profile)
+        elif choice == '18':
+            play_over_under_7(profile)
+        elif choice == '19':
+            play_crown_anchor(profile)
+        elif choice == '20':
+            play_dice_poker(profile)
+        elif choice == '21':
+            play_dice_duel(profile)
+        elif choice == '22':
+            play_spin_win(profile)
+        elif choice == '23':
+            play_coin_flip(profile)
+        elif choice == '24':
+            play_mini_roulette(profile)
+        elif choice == '25':
+            play_high_card(profile)
         elif choice in ('s', 'ы', 'stat'):
             show_stats(profile)
         elif choice in ('c', 'с', 'cashier'):

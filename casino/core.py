@@ -38,6 +38,14 @@ ACHIEVEMENTS = {
     "wheel_jackpot": ("🎡 Джекпот колеса", "Попадание в x45 на Колесе фортуны"),
     "scratch_jackpot": ("🎫 Скретч-джекпот", "Крупный выигрыш в скретч-карте"),
     "horse_longshot": ("🏇 Тёмная лошадка", "Победа ставки на аутсайдера в скачках"),
+    "over7_lucky7": ("7️⃣ Счастливая семёрка", "Попадание ровно в 7 в Over/Under 7"),
+    "ca_jackpot": ("⚓ Якорь удачи", "3 совпадения в Crown & Anchor"),
+    "dice_poker_five": ("🎲 Покер на костях", "Покер (5 одинаковых) в Dice Poker"),
+    "dice_duel_streak": ("🤺 Дуэлянт", "3 победы подряд в Дуэли костей"),
+    "spin_x10": ("🌀 Множитель x10", "Попадание в x10 в Spin & Win"),
+    "coin_streak": ("🪙 Серия орлов", "Серия из 5 угадываний в Coin Flip"),
+    "mini_roulette_hit": ("🎯 Мини-точка", "Точное число в мини-рулетке"),
+    "high_card_ace": ("🂡 Туз сверху", "Выигрыш тузом в High Card"),
 }
 
 CHALLENGE_POOL = [
@@ -78,6 +86,22 @@ CHALLENGE_POOL = [
     ("scratch", "best", 300, 450),
     ("horse_race", "plays", 2, 250),
     ("horse_race", "wins", 1, 350),
+    ("over_under_7", "plays", 3, 200),
+    ("over_under_7", "wins", 2, 250),
+    ("crown_anchor", "plays", 3, 200),
+    ("crown_anchor", "wins", 1, 300),
+    ("dice_poker", "plays", 2, 250),
+    ("dice_poker", "best", 300, 450),
+    ("dice_duel", "plays", 3, 200),
+    ("dice_duel", "wins", 2, 250),
+    ("spin_win", "plays", 3, 200),
+    ("spin_win", "best", 300, 450),
+    ("coin_flip", "plays", 3, 200),
+    ("coin_flip", "best", 300, 450),
+    ("mini_roulette", "plays", 3, 200),
+    ("mini_roulette", "wins", 1, 300),
+    ("high_card", "plays", 3, 200),
+    ("high_card", "wins", 2, 250),
     (None, "profit", 250, 400),
 ]
 
@@ -100,6 +124,14 @@ CHALLENGE_GAME_NAMES = {
     "chuck_a_luck": "в ЧАК-А-ЛАК",
     "scratch": "в СКРЕТЧ-КАРТАХ",
     "horse_race": "на СКАЧКАХ",
+    "over_under_7": "в БОЛЬШЕ/МЕНЬШЕ 7",
+    "crown_anchor": "в КОРОНКЕ И ЯКОРЕ",
+    "dice_poker": "в ПОКЕРЕ НА КОСТЯХ",
+    "dice_duel": "в ДУЭЛИ КОСТЕЙ",
+    "spin_win": "в SPIN & WIN",
+    "coin_flip": "в КОИН-ФЛИПЕ",
+    "mini_roulette": "в МИНИ-РУЛЕТКЕ",
+    "high_card": "в ВЫСШЕЙ КАРТЕ",
 }
 
 ANSI_RE = re.compile(r"\x1b\[[0-9;]*m")

@@ -3,10 +3,14 @@
 from . import (core, slots, roulette, blackjack, holdem, craps,
                baccarat, video_poker, keno, sicbo, war, hilo,
                three_card_poker, red_dog, money_wheel, chuck_a_luck,
-               scratch, horse_race)
+               scratch, horse_race,
+               over_under_7, crown_anchor, dice_poker, dice_duel,
+               spin_win, coin_flip, mini_roulette, high_card)
 
 __all__ = ['core', 'slots', 'roulette', 'blackjack', 'holdem', 'craps',
            'baccarat', 'video_poker', 'keno', 'sicbo', 'war', 'hilo',
            'three_card_poker', 'red_dog', 'money_wheel', 'chuck_a_luck',
-           'scratch', 'horse_race']
-__version__ = '4.0.0'
+           'scratch', 'horse_race',
+           'over_under_7', 'crown_anchor', 'dice_poker', 'dice_duel',
+           'spin_win', 'coin_flip', 'mini_roulette', 'high_card']
+__version__ = '5.0.0'

@@ -49,6 +49,14 @@ from casino.money_wheel import wheel_payout, SEGMENTS as WHEEL_SEGMENTS
 from casino.chuck_a_luck import count_matches as cal_matches, payout_for as cal_payout
 from casino.scratch import scratch_ticket, TICKETS as SCRATCH_TICKETS
 from casino.horse_race import pick_winner, HORSES
+from casino.over_under_7 import outcome as ou7_outcome, payout as ou7_payout
+from casino.crown_anchor import roll_three as ca_roll, count_symbol as ca_count, payout as ca_payout
+from casino.dice_poker import evaluate_dice, roll_dice as dp_roll
+from casino.dice_duel import compare_pairs, score_pair
+from casino.spin_win import spin_wheel, WHEELS
+from casino.coin_flip import flip as coin_flip_once, series_multiplier
+from casino.mini_roulette import spin as mini_spin, color_of as mini_color, payout_number, payout_color, payout_parity
+from casino.high_card import compare as hc_compare, Card as HCCard
 from casino.core import challenge_desc, generate_challenges, rus_plural
 
 
@@ -807,6 +815,88 @@ class HorseRaceTest(unittest.TestCase):
             self.assertGreater(h['odds'], 1)
             self.assertGreater(h['weight'], 0)
         self.assertEqual(len(HORSES), 7)
+
+class OverUnder7Test(unittest.TestCase):
+    def test_outcome_and_payout(self):
+        self.assertEqual(ou7_outcome(2), 'under')
+        self.assertEqual(ou7_outcome(7), 'seven')
+        self.assertEqual(ou7_outcome(12), 'over')
+        self.assertEqual(ou7_payout('under', 6, 100), 200)
+        self.assertEqual(ou7_payout('seven', 7, 100), 500)
+        self.assertEqual(ou7_payout('over', 8, 100), 200)
+        self.assertEqual(ou7_payout('under', 8, 100), 0)
+
+
+class CrownAnchorTest(unittest.TestCase):
+    def test_roll_and_count(self):
+        import random
+        random.seed(0)
+        dice = ca_roll()
+        self.assertEqual(len(dice), 3)
+        dice = ['♠','♠','⚓']
+        self.assertEqual(ca_count(dice, '♠'), 2)
+        self.assertEqual(ca_payout('♠', dice, 100), 300)
+        self.assertEqual(ca_payout('⚓', dice, 100), 200)
+        self.assertEqual(ca_payout('👑', dice, 100), 0)
+
+
+class DicePokerTest(unittest.TestCase):
+    def test_evaluate(self):
+        self.assertEqual(evaluate_dice([6,6,6,6,6]), 'five')
+        self.assertEqual(evaluate_dice([2,2,2,2,5]), 'four')
+        self.assertEqual(evaluate_dice([3,3,3,5,5]), 'full_house')
+        self.assertEqual(evaluate_dice([1,2,3,4,5]), 'straight')
+        self.assertEqual(evaluate_dice([2,3,4,5,6]), 'straight')
+        self.assertEqual(evaluate_dice([1,1,1,4,5]), 'three')
+        self.assertEqual(evaluate_dice([2,2,5,5,6]), 'two_pair')
+        self.assertEqual(evaluate_dice([2,2,3,4,6]), 'pair')
+        self.assertEqual(evaluate_dice([1,2,3,5,6]), 'nothing')
+
+
+class DiceDuelTest(unittest.TestCase):
+    def test_compare(self):
+        self.assertEqual(compare_pairs((6,6), (5,5)), 1)  # double vs double higher
+        self.assertEqual(compare_pairs((2,2), (6,5)), 1)  # any double beats non-double
+        self.assertEqual(compare_pairs((6,5), (6,4)), 1)
+        self.assertEqual(compare_pairs((3,4), (4,3)), 0)
+
+
+class SpinWinTest(unittest.TestCase):
+    def test_wheels(self):
+        for mode, wheel in WHEELS.items():
+            self.assertEqual(len(wheel), 12)
+            mult, _ = spin_wheel(mode)
+            self.assertIn(mult, wheel)
+
+
+class CoinFlipTest(unittest.TestCase):
+    def test_flip_and_multiplier(self):
+        self.assertIn(coin_flip_once(), ('heads', 'tails'))
+        self.assertAlmostEqual(series_multiplier(1), 1.9)
+        self.assertAlmostEqual(series_multiplier(5), 30.0)
+
+
+class MiniRouletteTest(unittest.TestCase):
+    def test_spin_and_payouts(self):
+        for _ in range(20):
+            n = mini_spin()
+            self.assertTrue(0 <= n <= 12)
+        self.assertEqual(mini_color(0), 'GREEN')
+        self.assertEqual(mini_color(1), 'RED')
+        self.assertEqual(mini_color(2), 'BLACK')
+        self.assertEqual(payout_number(5, 5, 100), 1200)
+        self.assertEqual(payout_number(5, 6, 100), 0)
+        self.assertEqual(payout_color('RED', 1, 100), 200)
+        self.assertEqual(payout_color('RED', 2, 100), 0)
+        self.assertEqual(payout_parity(True, 4, 100), 200)
+        self.assertEqual(payout_parity(True, 0, 100), 0)
+
+
+class HighCardTest(unittest.TestCase):
+    def test_compare(self):
+        self.assertEqual(hc_compare(HCCard('A','♠'), HCCard('K','♥')), 1)
+        self.assertEqual(hc_compare(HCCard('2','♠'), HCCard('3','♥')), -1)
+        self.assertEqual(hc_compare(HCCard('Q','♠'), HCCard('Q','♥')), 0)
 
 if __name__ == "__main__":
     unittest.main()
