@@ -1,7 +1,11 @@
-# Python
+# Python (legacy)
 __pycache__/
 *.pyc
+
+# Rust
+/target
 
 # Сейвы
 .casino_save.json
 .slot_machine_save.json
+.casino_royale_rs.json
